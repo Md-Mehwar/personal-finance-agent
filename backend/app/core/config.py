@@ -1,0 +1,48 @@
+from functools import lru_cache
+from typing import Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_env: str = "development"
+    app_timezone: str = "Asia/Kolkata"
+    database_url: str = "sqlite:///./finance.db"
+    session_cookie_name: str = "pfa_session"
+    csrf_cookie_name: str = "pfa_csrf"
+    cookie_secure: bool = False
+    ai_provider: str = "mock"
+    openai_api_key: SecretStr | None = None
+    openai_model: str | None = None
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+    @field_validator("app_timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("APP_TIMEZONE must be a valid IANA timezone") from exc
+        return value
+
+    @field_validator("ai_provider")
+    @classmethod
+    def validate_ai_provider(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"mock", "openai"}:
+            raise ValueError("AI_PROVIDER must be 'mock' or 'openai'")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_production_cookies(self) -> Self:
+        if self.app_env.strip().lower() == "production" and not self.cookie_secure:
+            raise ValueError("Production requires COOKIE_SECURE=true and HTTPS")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
