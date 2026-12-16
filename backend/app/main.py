@@ -6,7 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import auth, chat, expenses, stats
+from app.api import auth, chat, expenses, ledger, stats
 from app.core.database import get_db
 from app.core.errors import http_error_handler, validation_error_handler
 
@@ -21,6 +21,7 @@ def create_app() -> FastAPI:
     application.add_exception_handler(RequestValidationError, validation_error_handler)
     application.include_router(auth.router, prefix="/api")
     application.include_router(expenses.router, prefix="/api")
+    application.include_router(ledger.router, prefix="/api")
     application.include_router(stats.router, prefix="/api")
     application.include_router(chat.router, prefix="/api")
 

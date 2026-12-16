@@ -25,7 +25,7 @@ export function bootstrapCsrf(): Promise<string> {
   return csrfRequest
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retryCsrf = true): Promise<T> {
+export async function apiRequest<T>(path: string, init: RequestInit = {}, retryCsrf = true): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (init.method && init.method !== 'GET' && csrfToken) headers.set('X-CSRF-Token', csrfToken)
@@ -35,7 +35,7 @@ async function request<T>(path: string, init: RequestInit = {}, retryCsrf = true
     const error = result?.error
     if (response.status === 403 && error?.code === 'csrf_failed' && retryCsrf) {
       await bootstrapCsrf()
-      return request(path, init, false)
+      return apiRequest(path, init, false)
     }
     throw new ApiError(error?.message ?? 'Something went wrong. Please try again.', response.status, error?.code)
   }
@@ -45,30 +45,30 @@ async function request<T>(path: string, init: RequestInit = {}, retryCsrf = true
 }
 
 export function getMe(): Promise<User> {
-  return request('/auth/me')
+  return apiRequest('/auth/me')
 }
 
 export function register(input: { name: string; email: string; password: string }): Promise<User> {
-  return request('/auth/register', { method: 'POST', body: JSON.stringify(input) })
+  return apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(input) })
 }
 
 export function login(input: { email: string; password: string }): Promise<User> {
-  return request('/auth/login', { method: 'POST', body: JSON.stringify(input) })
+  return apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(input) })
 }
 
 export async function logout(): Promise<void> {
-  await request('/auth/logout', { method: 'POST' })
+  await apiRequest('/auth/logout', { method: 'POST' })
 }
 
 export function getExpenses(): Promise<{ items: Expense[] }> {
-  return request('/expenses')
+  return apiRequest('/expenses')
 }
 
 export function createExpense(
   input: { description: string; amount: string; expense_date: string; category: string },
   idempotencyKey: string,
 ): Promise<Expense> {
-  return request('/expenses', {
+  return apiRequest('/expenses', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(input),
@@ -76,13 +76,13 @@ export function createExpense(
 }
 
 export function suggestCategory(description: string): Promise<{ category: Category }> {
-  return request('/expenses/suggest-category', { method: 'POST', body: JSON.stringify({ description }) })
+  return apiRequest('/expenses/suggest-category', { method: 'POST', body: JSON.stringify({ description }) })
 }
 
 export function getMonthlyStats(month: string): Promise<MonthlyStats> {
-  return request(`/stats/monthly?month=${encodeURIComponent(month)}`)
+  return apiRequest(`/stats/monthly?month=${encodeURIComponent(month)}`)
 }
 
 export function askSpending(message: string, context?: string): Promise<ChatResponse> {
-  return request('/chat', { method: 'POST', body: JSON.stringify({ message, context }) })
+  return apiRequest('/chat', { method: 'POST', body: JSON.stringify({ message, context }) })
 }

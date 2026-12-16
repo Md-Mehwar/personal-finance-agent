@@ -1,3 +1,5 @@
+import { Brand } from "./Layout"
+import { ThemeSelect } from "./Theme"
 import { useState, type FormEvent } from 'react'
 import { ApiError, login, register } from '../services/api'
 import type { User } from '../types'
@@ -32,7 +34,7 @@ export function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) =>
   return (
     <main className="auth-shell">
       <section className="auth-story">
-        <div className="brand-lockup"><span className="brand-mark" aria-hidden="true">₹</span><span>Personal Finance Agent</span></div>
+        <Brand />
         <div className="story-copy">
           <span className="eyebrow">YOUR MONEY, IN FOCUS</span>
           <h1>A calmer way to understand where it goes.</h1>
@@ -43,7 +45,7 @@ export function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) =>
       </section>
       <section className="auth-panel">
         <div className="auth-panel-inner">
-          <div className="mobile-brand brand-lockup"><span className="brand-mark" aria-hidden="true">₹</span><span>Personal Finance Agent</span></div>
+          <div className="auth-tools"><div className="mobile-brand"><Brand /></div><ThemeSelect /></div>
           <div className="auth-heading">
             <span className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</span>
             <h2>{mode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2>

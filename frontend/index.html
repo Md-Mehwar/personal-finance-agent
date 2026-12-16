@@ -3,8 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4f7f6" />
+    <meta name="theme-color" content="#0b1120" />
     <meta name="description" content="A private, thoughtful way to understand your spending." />
+    <script>
+      try {
+        const preference = localStorage.getItem('pfa-theme');
+        const light = preference === 'light' || (preference === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.dataset.theme = light ? 'light' : 'dark';
+        if (light) document.querySelector('meta[name="theme-color"]').content = '#f4f6fb';
+      } catch {}
+    </script>
     <title>Personal Finance Agent</title>
   </head>
   <body>
