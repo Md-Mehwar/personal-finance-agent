@@ -1,0 +1,45 @@
+# Bug log
+
+## Email uniqueness index differed from the model
+
+| Field | Record |
+| --- | --- |
+| Reproduction | Apply the initial migration and run `alembic check`. |
+| Expected | The migrated schema and SQLAlchemy metadata agree. |
+| Actual | Alembic reported `ix_users_email` changing from non-unique to unique. |
+| Root cause | The first migration created a unique constraint plus a redundant non-unique index. The model declared a unique index. |
+| Fix | Keep the existing unique constraint. A follow-up migration removes the redundant index and the model now declares the constraint. |
+| Verification | `alembic check` passed on both SQLite and PostgreSQL. Duplicate registration still returned `409`. |
+
+## Validation test matched ordinary error wording
+
+| Field | Record |
+| --- | --- |
+| Reproduction | Run the original `test_expense_future_date_and_extra_payload_are_rejected`. |
+| Expected | Owner tampering returns `422` without echoing the supplied value or including an `input` field. |
+| Actual | The test failed when it matched the word “input” inside the validation message. The private value was already omitted. |
+| Root cause | The assertion searched the entire serialized response for a substring instead of checking the response fields. |
+| Fix | Check the rejected value and each validation issue's keys. |
+| Verification | The corrected API test passed on both databases. |
+
+## Donut chart could be captured before its slices appeared
+
+| Field | Record |
+| --- | --- |
+| Reproduction | Reload a populated dashboard and capture it as soon as the total and categories appear. |
+| Expected | The screenshot shows the category distribution and its legend. |
+| Actual | The first screenshot showed the center total and legend with a blank ring. |
+| Root cause | Recharts animates the pie's geometry in JavaScript. Disabling CSS animations for the screenshot did not finish that animation. |
+| Fix | Render the pie without the entrance animation and assert that all three slice paths exist before capture. |
+| Verification | The final Chrome run passed the chart assertion and produced the rendered [dashboard screenshot](screenshots/04-dashboard.png). |
+
+## Local browser test timed out on cold startup and a later logout step
+
+| Field | Record |
+| --- | --- |
+| Reproduction | Start the first Playwright run against an empty PostgreSQL test database, then run the full scenario with screenshot capture. |
+| Expected | The API and Vite become healthy and Chrome completes logout after testing the second account. |
+| Actual | The cold run reached the default server readiness timeout. A later run reached the final logout step after the test budget expired. |
+| Root cause | The first server run included migration and cold startup. Browser capture and a second browser context consumed time in the longer workflow. |
+| Fix | Expose server startup logs, allow more time for the full workflow, set separate action timeouts, and focus the first page before its final logout. |
+| Verification | The final desktop and mobile tests passed against PostgreSQL. |
