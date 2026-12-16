@@ -18,3 +18,8 @@ export type Contribution = { id: string; amount_paise: number; date: string; not
 export type Schedule = { id: string; description: string; kind: Kind; amount_paise: number; category: string; frequency: string; start_date: string; end_date: string | null; next_due_date: string | null; active: boolean; status: 'paused' | 'overdue' | 'due' | 'upcoming' | 'ended' }
 export type Overview = { month: string; summary: Summary; comparison: Comparison; trend: MonthTotal[]; budgets: Budget[]; recent: Transaction[]; largest_expenses: Transaction[]; upcoming: Schedule[]; goals: Goal[] }
 export type Analytics = { summary: Summary; comparison: Comparison; trend: MonthTotal[]; largest_transactions: Transaction[]; insights: string[] }
+
+export type Preferences = { dashboard_period: 'current' | 'previous'; budget_notifications: boolean; recurring_notifications: boolean; goal_notifications: boolean }
+export type AccountSettings = { profile: import('./types').User; currency: 'INR'; timezone: string; preferences: Preferences }
+export type Notices = { unread: number; items: Array<{ id: string; message: string; destination: string; created_at: string; read_at: string | null }> }
+export type CsvPreview = { batch_id: string | null; ready_count: number; invalid_count: number; duplicate_count: number; rows: Array<{ line: number; transaction: Transaction | null; issue: string | null; duplicate: boolean }> }

@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+
+async function screenshot(page: Page, name: string) {
+  if (process.env.PFA_CAPTURE_V2_SCREENSHOTS !== '1') return
+  const path = fileURLToPath(new URL(`../../docs/screenshots/v2-${name}.png`, import.meta.url))
+  await page.screenshot({ path, animations: 'disabled', caret: 'hide', fullPage: name.includes('desktop') })
+}
 
 async function registerV2(page: Page) {
   await page.goto('/')
@@ -49,6 +56,12 @@ test('themes, ledger editing, budgets, savings, and recurring confirmations', as
   await page.getByLabel('Budget amount').fill('100')
   await page.getByRole('button', { name: 'Save budget' }).click()
   await expect(page.getByRole('region', { name: 'Overall monthly budget' })).toContainText('100% used · Limit reached')
+  await page.getByRole('button', { name: /Notifications, 1 unread/ }).click()
+  const notices = page.getByRole('dialog', { name: 'Notifications' })
+  await expect(notices.getByText(/has reached its limit/)).toBeVisible()
+  await notices.getByRole('button', { name: 'Mark all as read' }).click()
+  await expect(notices.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
+  await notices.getByRole('button', { name: 'Close dialog' }).click()
   await nav.getByRole('link', { name: 'Transactions' }).click()
   await expenseRow.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog', { name: 'Delete transaction?' }).getByRole('button', { name: 'Delete', exact: true }).click()
@@ -87,10 +100,48 @@ test('themes, ledger editing, budgets, savings, and recurring confirmations', as
   await expect(page.getByRole('heading', { name: 'Twelve-month net savings' })).toBeVisible()
   await expect(page.getByText('₹5,000.00').first()).toBeVisible()
 
+  await nav.getByRole('link', { name: 'Reports' }).click()
+  const today = await page.evaluate(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' }))
+  await page.getByLabel('CSV file').setInputFiles({
+    name: 'demo-transactions.csv', mimeType: 'text/csv', buffer: Buffer.from(
+      `description,type,category,amount,date\nDemo café,expense,Food and Dining,225.40,${today}\nDemo transit,expense,Transportation,79.60,${today}\n`,
+    ),
+  })
+  await page.getByRole('button', { name: 'Preview CSV' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '2 ready' })).toBeVisible()
+  await page.getByRole('button', { name: 'Confirm import' }).click()
+  await expect(page.getByRole('status')).toContainText('Imported 2 transactions')
+  const exportDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+  expect((await exportDownload).suggestedFilename()).toBe('transactions.csv')
+  const pdfDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  expect((await pdfDownload).suggestedFilename()).toBe('financial-report.pdf')
+
+  await nav.getByRole('link', { name: 'Settings' }).click()
+  await page.getByLabel('Display name').fill('V2 Sample')
+  await page.getByRole('button', { name: 'Save display name' }).click()
+  await expect(page.getByRole('status')).toContainText('Profile saved.')
+  await page.getByLabel('Current password').fill('playwright-v2-password')
+  await page.getByLabel('New password', { exact: true }).fill('playwright-new-password')
+  await page.getByLabel('Confirm new password').fill('playwright-new-password')
+  await page.getByRole('button', { name: 'Update password' }).click()
+  await expect(page.getByRole('status')).toContainText('Password updated.')
+
+  await nav.getByRole('link', { name: 'Overview' }).click()
+  await expect(page.getByRole('region', { name: /summary$/i })).toContainText('₹305.00')
+  await page.getByLabel('Theme', { exact: true }).selectOption('dark')
+  await screenshot(page, 'dark-desktop')
+  await page.getByLabel('Theme', { exact: true }).selectOption('light')
+  await screenshot(page, 'light-desktop')
+
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Open navigation' }).click()
   await page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Good to see you, V2.' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await screenshot(page, 'light-mobile')
+  await page.getByLabel('Theme', { exact: true }).selectOption('dark')
+  await screenshot(page, 'dark-mobile')
 })

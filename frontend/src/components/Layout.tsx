@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeftRight, CalendarClock, ChartNoAxesCombined, CircleDollarSign, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Target, Wallet, X } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, ChartNoAxesCombined, CircleDollarSign, FileBarChart, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Target, Wallet, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { ThemeSelect } from './Theme'
+import { Notifications } from './Notifications'
 import { Dialog } from './UI'
 import type { User } from '../types'
 
@@ -13,7 +14,9 @@ const nav = [
   { path: '/analytics', title: 'Analytics', icon: ChartNoAxesCombined },
   { path: '/goals', title: 'Savings Goals', icon: Target },
   { path: '/recurring', title: 'Recurring Payments', icon: CalendarClock },
+  { path: '/reports', title: 'Reports', icon: FileBarChart },
   { path: '/assistant', title: 'Ask My Spending', icon: Sparkles },
+  { path: '/settings', title: 'Settings', icon: Settings },
 ]
 
 export function Brand() {
@@ -55,7 +58,7 @@ export function Layout({ user, onLogout, children }: { user: User; onLogout: () 
       <header className="topbar">
         <button type="button" className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setDrawer(true)}><Menu size={22} /></button>
         <Link className="mobile-brand" to="/" aria-label="Overview"><Brand /></Link>
-        <div className="topbar-actions"><ThemeSelect /><button className="button button-soft" type="button" onClick={() => void signOut()} disabled={signingOut}><LogOut size={16} aria-hidden="true" />Sign out</button></div>
+        <div className="topbar-actions"><Notifications /><ThemeSelect /><button className="button button-soft" type="button" onClick={() => void signOut()} disabled={signingOut}><LogOut size={16} aria-hidden="true" />Sign out</button></div>
       </header>
       <main id="page-content" className="dashboard-content">
         {error && <p className="error" role="alert">{error}</p>}

@@ -24,7 +24,7 @@ export default function Dashboard({ user, timezone, initialMonth }: { user: User
     {overview && summary && <section className="summary-grid" aria-label={`${label} summary`}>
       <article className="metric-card"><span>Total income</span><strong className="income">{formatMoney(summary.income_paise)}</strong></article>
       <article className="metric-card summary-primary"><span>Total expenses</span><strong>{formatMoney(summary.expense_paise)}</strong></article>
-      <article className="metric-card"><span>Net savings</span><strong className={summary.net_savings_paise < 0 ? 'expense' : 'income'}>{formatMoney(summary.net_savings_paise)}</strong><small>Income less expenses, excluding bank balances</small></article>
+      <article className="metric-card"><span>Net savings</span><strong className={summary.net_savings_paise < 0 ? 'expense' : 'income'}>{formatMoney(summary.net_savings_paise)}</strong><small>Income minus recorded expenses</small></article>
       <article className="metric-card"><span>Savings rate</span><strong>{summary.savings_rate === null ? 'Unavailable' : `${summary.savings_rate}%`}</strong>{summary.savings_rate === null && <small>No recorded income</small>}</article>
       <article className="metric-card"><span>Overall budget remaining</span><strong>{overall ? formatMoney(overall.remaining_paise) : '—'}</strong><small>{overall ? overall.exceeded_paise > 0 ? `${formatMoney(overall.exceeded_paise)} over budget` : `${overall.used_percent}% used` : 'No overall budget'}</small></article>
       <article className="metric-card"><span>Transactions</span><strong>{summary.transaction_count}</strong></article>

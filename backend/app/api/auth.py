@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -114,6 +114,12 @@ def login(
     user = db.scalar(select(User).where(User.email == payload.email))
     verified = verify_password(payload.password, user.password_hash if user else _DUMMY_PASSWORD_HASH)
     if not verified or not user:
+        raise HTTPException(status_code=401, detail={"code": "invalid_credentials", "message": "Email or password is incorrect."})
+    # Serialize session creation with password changes before committing a new session.
+    unchanged = db.execute(update(User).where(User.id == user.id, User.password_hash == user.password_hash)
+                           .values(password_hash=User.password_hash))
+    if unchanged.rowcount != 1:
+        db.rollback()
         raise HTTPException(status_code=401, detail={"code": "invalid_credentials", "message": "Email or password is incorrect."})
     _issue_session(request, response, user, db)
     return user

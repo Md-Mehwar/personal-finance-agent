@@ -195,3 +195,9 @@ progress.exceeded::-webkit-progress-value { background-color: var(--negative); }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .check { display: inline-flex; align-items: center; gap: 8px; }
+.notification-button { position: relative; }
+.notification-button > span { position: absolute; top: -4px; right: -4px; padding: 1px 4px; min-width: 16px; border-radius: 12px; background: var(--accent); color: white; font-size: 10px; line-height: 14px; }
+.transfer-copy { margin: 11px 0; }
+.transfer-actions { margin-top: 11px; }
+.csv-preview { max-height: 350px; overflow: auto; }
+.csv-preview td:last-child { max-width: 280px; white-space: normal; }

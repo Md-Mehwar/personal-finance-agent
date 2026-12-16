@@ -37,3 +37,12 @@ def create_once(db: Session, model, user_id: str, key: str, payload: BaseModel, 
     if existing.request_hash != digest:
         reject(409, "idempotency_conflict", "This request key already belongs to different data.")
     return existing
+
+
+def insert_for(db: Session, model):
+    from sqlalchemy.dialects.postgresql import insert as postgres_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    if db.get_bind().dialect.name == "postgresql":
+        return postgres_insert(model)
+    return sqlite_insert(model)

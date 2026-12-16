@@ -1,5 +1,5 @@
-import { Brand } from "./Layout"
-import { ThemeSelect } from "./Theme"
+import { Brand } from './Layout'
+import { ThemeSelect } from './Theme'
 import { useState, type FormEvent } from 'react'
 import { ApiError, login, register } from '../services/api'
 import type { User } from '../types'
@@ -36,18 +36,15 @@ export function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) =>
       <section className="auth-story">
         <Brand />
         <div className="story-copy">
-          <span className="eyebrow">YOUR MONEY, IN FOCUS</span>
           <h1>A calmer way to understand where it goes.</h1>
-          <p>Keep your spending organized, spot the patterns, and make your next decision with confidence.</p>
+          <p>Track income, spending, budgets, and savings in one account.</p>
         </div>
-        <div className="story-note"><span className="note-dot" /> Private by design · Your data stays yours</div>
-        <div className="decor-orbit orbit-one" /><div className="decor-orbit orbit-two" />
+        <p className="story-note">Personal finance in Indian rupees</p>
       </section>
       <section className="auth-panel">
         <div className="auth-panel-inner">
           <div className="auth-tools"><div className="mobile-brand"><Brand /></div><ThemeSelect /></div>
           <div className="auth-heading">
-            <span className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</span>
             <h2>{mode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2>
             <p>{mode === 'login' ? 'Your spending overview is waiting.' : 'A clearer picture of your money starts here.'}</p>
           </div>

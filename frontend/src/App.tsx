@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthPage } from './components/AuthPage'
 import { Layout } from './components/Layout'
 import { SpendingChat } from './components/SpendingChat'
@@ -8,6 +8,11 @@ import { PageHeader, Status } from './components/UI'
 import { Budgets } from './pages/Budgets'
 import { Goals } from './pages/Goals'
 import { Recurring } from './pages/Recurring'
+import { Reports } from './pages/Reports'
+import { Settings } from './pages/Settings'
+import { useResource } from './services/resource'
+import type { AccountSettings } from './types-finance'
+import { currentAppDate } from './utils'
 import { Transactions } from './pages/Transactions'
 import { ApiError, bootstrapCsrf, getMe, logout } from './services/api'
 import type { User } from './types'
@@ -16,6 +21,11 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 
 export default function App() {
+  return <ThemeProvider><BrowserRouter><FinanceApp /></BrowserRouter></ThemeProvider>
+}
+
+function FinanceApp() {
+  const navigate = useNavigate()
   const [user, setUser] = useState<User | null>(null)
   const [timezone, setTimezone] = useState('Asia/Kolkata')
   const [loading, setLoading] = useState(true)
@@ -33,24 +43,35 @@ export default function App() {
   async function signOut() {
     await logout()
     setUser(null)
-    history.replaceState(null, '', '/')
+    navigate('/', { replace: true })
   }
 
-  return <ThemeProvider><BrowserRouter>
-    {loading || error ? <main className="boot-screen"><Status loading={loading} error={error} /></main>
-      : !user ? <AuthPage onAuthenticated={setUser} />
-      : <Layout user={user} onLogout={signOut}>
-        <Suspense fallback={<Status loading />}><Routes>
-          <Route index element={<Dashboard user={user} timezone={timezone} />} />
-          <Route path="transactions" element={<Transactions timezone={timezone} />} />
-          <Route path="income" element={<Transactions key="income" timezone={timezone} incomeOnly />} />
-          <Route path="budgets" element={<Budgets timezone={timezone} />} />
-          <Route path="analytics" element={<Analytics timezone={timezone} />} />
-          <Route path="goals" element={<Goals timezone={timezone} />} />
-          <Route path="recurring" element={<Recurring timezone={timezone} />} />
-          <Route path="assistant" element={<><PageHeader title="Spending assistant" detail="Ask about your recorded expenses for a specific month." /><SpendingChat /></>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes></Suspense>
-      </Layout>}
-  </BrowserRouter></ThemeProvider>
+  if (loading || error) return <main className="boot-screen"><Status loading={loading} error={error} /></main>
+  if (!user) return <AuthPage onAuthenticated={setUser} />
+  return <PrivateWorkspace key={user.id} user={user} timezone={timezone} onProfile={setUser} onLogout={signOut} />
+}
+
+function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
+  user: User; timezone: string; onProfile: (user: User) => void; onLogout: () => Promise<void>
+}) {
+  const preferences = useResource<AccountSettings>('/settings')
+  const now = new Date(`${currentAppDate(timezone).slice(0, 7)}-01T00:00:00Z`)
+  if (preferences.data?.preferences.dashboard_period === 'previous') now.setUTCMonth(now.getUTCMonth() - 1)
+  return <Layout user={user} onLogout={onLogout}>
+    <Suspense fallback={<Status loading />}><Routes>
+      <Route index element={preferences.loading ? <Status loading /> : <Dashboard user={user} timezone={timezone} initialMonth={now.toISOString().slice(0, 7)} />} />
+      <Route path="transactions" element={<Transactions timezone={timezone} />} />
+      <Route path="income" element={<Transactions key="income" timezone={timezone} incomeOnly />} />
+      <Route path="budgets" element={<Budgets timezone={timezone} />} />
+      <Route path="analytics" element={<Analytics timezone={timezone} />} />
+      <Route path="goals" element={<Goals timezone={timezone} />} />
+      <Route path="recurring" element={<Recurring timezone={timezone} />} />
+      <Route path="reports" element={<Reports timezone={timezone} />} />
+      <Route path="assistant" element={<><PageHeader title="Spending assistant" detail="Ask about your recorded expenses for a specific month." /><SpendingChat /></>} />
+      <Route path="settings" element={preferences.data
+        ? <Settings settings={preferences.data} onProfile={onProfile} refresh={preferences.refresh} onLogout={onLogout} />
+        : <Status loading={preferences.loading} error={preferences.error} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes></Suspense>
+  </Layout>
 }

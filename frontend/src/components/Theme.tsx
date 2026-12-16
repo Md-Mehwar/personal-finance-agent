@@ -33,11 +33,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={{ theme, select }}>{children}</ThemeContext.Provider>
 }
 
-export function ThemeSelect() {
+export function ThemeSelect({ label = 'Theme' }: { label?: string }) {
   const { theme, select } = useContext(ThemeContext)
   const Icon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   return <label className="theme-select"><Icon size={16} aria-hidden="true" />
-    <select aria-label="Theme" value={theme} onChange={(event) => select(event.target.value as Theme)}>
+    <select aria-label={label} value={theme} onChange={(event) => select(event.target.value as Theme)}>
       <option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option>
     </select>
   </label>

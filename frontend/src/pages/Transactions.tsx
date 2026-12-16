@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { Download, Plus, Search } from 'lucide-react'
 import { ExpenseForm } from '../components/ExpenseForm'
 import { Confirm, Dialog, PageHeader, Status, useAction } from '../components/UI'
-import { apiRequest } from '../services/api'
+import { apiRequest, downloadFile } from '../services/api'
 import { queryString, useResource } from '../services/resource'
 import { categories } from '../types'
 import { incomeCategories, type Kind, type LedgerPage, type Transaction } from '../types-finance'
@@ -56,6 +56,7 @@ export function Transactions({ timezone, incomeOnly = false }: { timezone: strin
   const [page, setPage] = useState(1)
   const [form, setForm] = useState<{ kind: Kind; row?: Transaction }>()
   const [removing, setRemoving] = useState<Transaction>()
+  const downloads = useAction()
   const [notice, setNotice] = useState('')
   const resource = useResource<LedgerPage>(`${incomeOnly ? '/income' : '/transactions'}?${queryString({ ...filters, page })}`)
   const selectedCategories = incomeOnly || filters.kind === 'income' ? incomeCategories : filters.kind === 'expense' ? categories : [...new Set([...categories, ...incomeCategories])]
@@ -82,9 +83,9 @@ export function Transactions({ timezone, incomeOnly = false }: { timezone: strin
         {(['start', 'end', 'minimum', 'maximum'] as const).map((name) => <label key={name} className="field-label">{{ start: 'From date', end: 'To date', minimum: 'Minimum amount', maximum: 'Maximum amount' }[name]}
           <input type={name === 'start' || name === 'end' ? 'date' : 'number'} min={name === 'minimum' || name === 'maximum' ? '0' : undefined} step="0.01" value={filters[name]} onChange={(e) => filter(name, e.target.value)} /></label>)}
       </div>
-      <div className="actions filter-actions"><button className="button button-soft" onClick={() => { setFilters(emptyFilters); setPage(1) }}>Clear filters</button></div>
+      <div className="actions filter-actions"><button className="button button-soft" disabled={downloads.busy} onClick={() => void downloads.run(() => downloadFile(`/transactions/export?${queryString({ ...filters, kind: incomeOnly ? 'income' : filters.kind })}`, 'filtered-transactions.csv'))}><Download size={16} /> Export filtered CSV</button><button className="button button-soft" onClick={() => { setFilters(emptyFilters); setPage(1) }}>Clear filters</button></div>
       {notice && <p role="status" className="success">{notice}</p>}
-      <Status loading={resource.loading} error={resource.error} />
+      <Status loading={resource.loading} error={resource.error ?? downloads.error} />
       {resource.data && <><TransactionTable rows={resource.data.items} onEdit={(row) => setForm({ kind: row.kind, row })} onDelete={setRemoving} />
         <div className="pagination"><span>{resource.data.total} results · Page {page} of {pages}</span><span className="actions">
           <button className="button button-soft" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>

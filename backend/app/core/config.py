@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     session_cookie_name: str = "pfa_session"
     csrf_cookie_name: str = "pfa_csrf"
     cookie_secure: bool = False
+    csv_max_bytes: int = Field(default=1_048_576, ge=1024, le=5_242_880)
+    csv_max_rows: int = Field(default=1000, ge=2, le=2000)
     ai_provider: str = "mock"
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None

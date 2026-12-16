@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './api'
 
 export function useResource<T>(path: string) {
   const [response, setResponse] = useState<{ path: string; data?: T; error?: string }>()
   const [revision, setRevision] = useState(0)
+  const refresh = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => {
     let current = true
     apiRequest<T>(path).then(
@@ -13,7 +14,7 @@ export function useResource<T>(path: string) {
     return () => { current = false }
   }, [path, revision])
   const matched = response?.path === path ? response : undefined
-  return { data: matched?.data, error: matched?.error, loading: !matched, refresh: () => setRevision((n) => n + 1) }
+  return { data: matched?.data, error: matched?.error, loading: !matched, refresh }
 }
 
 export function queryString(values: Record<string, string | number | undefined>) {

@@ -41,6 +41,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, retryC
   }
   const rotatedToken = response.headers.get('X-CSRF-Token')
   if (rotatedToken) csrfToken = rotatedToken
+  if (init.method && init.method !== 'GET' && /^\/(expenses(?!\/suggest-category)|income|budgets|goals|recurring|settings|transactions\/import\/[^/]+\/confirm)(?:\/|$)/.test(path)) {
+    window.dispatchEvent(new Event('pfa:financial-change'))
+  }
   return result as T
 }
 
@@ -85,4 +88,20 @@ export function getMonthlyStats(month: string): Promise<MonthlyStats> {
 
 export function askSpending(message: string, context?: string): Promise<ChatResponse> {
   return apiRequest('/chat', { method: 'POST', body: JSON.stringify({ message, context }) })
+}
+
+export async function downloadFile(path: string, filename: string) {
+  const response = await fetch(`/api${path}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const result = await response.json().catch(() => undefined)
+    throw new ApiError(result?.error?.message ?? 'The download could not be prepared.', response.status)
+  }
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

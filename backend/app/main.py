@@ -6,7 +6,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import analytics, auth, chat, expenses, ledger, planning, stats
+from app.api import account_tools, analytics, auth, chat, expenses, ledger, planning, reports, stats, transfers
+from app.core.body_limit import BodyLimit
 from app.core.database import get_db
 from app.core.errors import http_error_handler, validation_error_handler
 
@@ -14,8 +15,8 @@ from app.core.errors import http_error_handler, validation_error_handler
 def create_app() -> FastAPI:
     application = FastAPI(
         title="Personal Finance Agent API",
-        description="Private expense tracking and AI grounded in server-calculated account data.",
-        version="1.0.0",
+        description="Private income and expense tracking, budgeting, savings, recurring schedules, and reports.",
+        version="2.0.0",
     )
     application.add_exception_handler(StarletteHTTPException, http_error_handler)
     application.add_exception_handler(RequestValidationError, validation_error_handler)
@@ -24,6 +25,10 @@ def create_app() -> FastAPI:
     application.include_router(ledger.router, prefix="/api")
     application.include_router(planning.router, prefix="/api")
     application.include_router(analytics.router, prefix="/api")
+    application.include_router(account_tools.router, prefix="/api")
+    application.include_router(transfers.router, prefix="/api")
+    application.include_router(reports.router, prefix="/api")
+    application.add_middleware(BodyLimit)
     application.include_router(stats.router, prefix="/api")
     application.include_router(chat.router, prefix="/api")
 
