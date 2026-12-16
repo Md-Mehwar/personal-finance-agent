@@ -1,79 +1,69 @@
-# Architecture
+# V2 architecture
 
 ```mermaid
 flowchart LR
-    UI[React dashboard and sign-in] -->|Same-origin HTTP| Proxy[Vite proxy]
-    Proxy --> API[FastAPI routes]
-    API --> Auth[Session and CSRF checks]
-    Auth --> DB[(PostgreSQL)]
-    API --> Data[Expense queries and monthly aggregation]
-    Data --> DB
-    API --> Provider[Category and spending intents]
-    Provider --> Mock[Deterministic mock]
-    Provider --> OpenAI[Optional OpenAI Responses API]
-    Alembic --> DB
+    Browser[React Router, themes, charts and forms] -->|Same origin, session cookie and CSRF| API[FastAPI routers]
+    API --> Auth[Argon2id and account verification]
+    API --> Services[Ledger, analytics, planning, notifications and transfers]
+    Auth --> Store[(PostgreSQL or SQLite)]
+    Services --> Store
+    Services --> PDF[ReportLab PDF output]
+    API --> AI[V1 mock or configured OpenAI provider]
+    AI --> Services
+    Alembic --> Store
 ```
 
-The frontend keeps session and chat state in memory. Its API client obtains a CSRF token and timezone on startup and calls `/api/auth/me` to restore the account. `Dashboard` loads monthly aggregates and recent expenses concurrently. A completed request only updates the active view. Recharts renders the server-calculated category amounts, and `Intl.NumberFormat` applies Indian currency formatting. Logging out unmounts the private dashboard and chat state.
+The SPA uses React Router for overview, ledger, income, budget, analytics, savings, recurring, reports, existing AI chat, and settings routes. FastAPI authorizes requests from the HttpOnly session. React applies the selected theme via CSS custom properties, which cover form controls and chart styles. An inline startup script applies the saved browser preference before first paint. The theme selection is independent of the stored account preference for the initial dashboard month.
 
-The backend separates routes, Pydantic schemas, SQLAlchemy models, shared services, and AI providers. `users` owns many `sessions` and `expenses` through foreign keys. An expense's `(user_id, idempotency_key)` identifies a unique write. The initial Alembic migration creates the tables. The second revision drops the redundant email index and preserves the email uniqueness constraint and existing rows.
+## Database
 
-## Authentication and expense creation
+| Table | Purpose and key constraints |
+| --- | --- |
+| `users`, `sessions` | Existing account and session data. Emails are unique and session tokens are hashed. |
+| `expenses`, `incomes` | Independent ledgers keyed by account. Integer paise, dates, categories, unique per-account write keys, and account/date indexes. V1 expense rows keep their original IDs. |
+| `budgets` | One amount for each account, month, and scope. Overall is a reserved scope stored separately from expense categories. |
+| `savings_goals`, `savings_contributions` | A target and an initial allocation with separate contribution history. Contributions reference a goal and its account. |
+| `recurring_schedules`, `recurring_occurrences` | Frequency and next due date, plus a unique schedule/date receipt for each confirmation. The ledger transaction survives schedule deletion. |
+| `notifications` | Account-scoped event key, destination, message, and read timestamp. An event key can appear once per account. |
+| `user_preferences` | One per account, storing default dashboard month and notification switches. |
+| `import_batches` | Per-account file hash and confirmation counts. No CSV contents are persisted in the import receipt. |
+
+Revisions `0003`, `0004`, and `0005` add the V2 tables. Revision `0003` adds a nullable update timestamp and account/date index to the existing expense table. A seeded V1 migration test verifies that the original account, session, and expense values are retained and that the schema matches SQLAlchemy metadata.
+
+## Financial data flow
+
+The unified ledger projects expense and income rows through an account-filtered SQL union. Filters, order, and pagination execute in the database. The finance service groups rows by date, category, and type. It derives net savings, savings rate, averages, historical trends, and displayed figures once on the backend. All aggregate monetary amounts remain integer paise. Percentages use decimal arithmetic rounded to two places. A zero denominator yields an unavailable comparison or savings rate.
+
+Budget usage is derived from expenses when requested. Comparison and report charts consume these backend results. Current-month comparisons use matching elapsed days. Category spend and the overall budget describe different scopes. Goal contribution totals are calculated separately from income and expense totals, and suggested monthly allocations are rounded up to the next paise. Past-due unfinished goals have no suggested amount.
+
+## Write flows
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant UI as Browser
-    participant API as FastAPI
-    participant DB as PostgreSQL
-    UI->>API: GET auth/csrf
-    API-->>UI: CSRF cookie, header value in body, timezone
-    User->>UI: Submit registration or login
-    UI->>API: Credentials and CSRF header
-    API->>DB: Verify credentials or insert account, rotate session
-    API-->>UI: HttpOnly session cookie and rotated CSRF token
-    User->>UI: Save an expense
-    UI->>API: Expense, session cookie, CSRF header, idempotency key
-    API->>DB: Resolve account, then insert or replay matching expense
-    API-->>UI: Saved expense in paise
-    UI->>API: Refresh monthly summary and recent expenses
-```
-
-Auth uses Argon2id password hashes and random session tokens. Only session token hashes are persisted, and server-side expiry is seven days. Session cookies are HttpOnly and SameSite Strict. The API requires secure cookies in production mode. The CSRF cookie and header must match, and the token hash must match the authenticated session. Signing in replaces the prior session presented by that browser. Logging out revokes the active session.
-
-Pydantic validates the description, decimal amount, ISO date and supported category. The server checks the date against the configured timezone, converts the amount to integer paise, and takes the owner from the resolved session. Safety on retry comes from the unique index and a request hash. After a concurrent insert conflicts, the API rolls back, reloads that account's expense for the request key, and returns the saved row if the payload matches.
-
-## Category suggestion and spending assistant
-
-A suggestion sends the description to the selected provider. The backend validates its structured category against the same list used to validate expense creation. The user can accept the suggestion or choose any supported category before submitting the form.
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant API as FastAPI chat route
-    participant Provider as Intent provider
-    participant Service as Monthly spending service
-    participant DB as PostgreSQL
-    User->>API: Question with session and CSRF token
-    API->>DB: Resolve authenticated account
-    API->>Provider: Question and optional clarification
-    Provider-->>API: Validated tool arguments or clarification intent
-    alt Needs clarification
-        API-->>User: Ask a focused follow-up
-    else Valid monthly question
-        API->>Service: Use the server-resolved account and month
-        Service->>DB: Aggregate filtered amounts and counts by category
-        DB-->>Service: Grouped integer amounts and counts
-        Service-->>API: Reconciled monthly result
-        API-->>User: Deterministically formatted answer with month
+    participant Browser
+    participant API
+    participant DB
+    User->>Browser: Confirm a due recurring occurrence
+    Browser->>API: Schedule ID, due date, and CSRF token
+    API->>DB: Resolve account and read prior confirmation
+    alt Confirmation exists
+        DB-->>API: Original occurrence receipt
+    else Due date is still current
+        API->>DB: Compare and advance schedule, write ledger row and receipt
+        DB-->>API: Commit all changes together
     end
+    API-->>Browser: Confirmation receipt
 ```
 
-Both the stats route and the assistant use `get_monthly_spending`. One grouped SQL query reads counts and amounts for the authenticated account and a calendar month's inclusive bounds, so returned totals reconcile with the category amounts even during another write. Chat resolves common relative dates in `APP_TIMEZONE` before asking the provider to interpret the question. The OpenAI provider can request `get_monthly_spending` with a month, view, and optional category. The API validates the tool name, arguments, and explicit month and formats the answer using the database result. Expense descriptions, account identifiers, and aggregate results stay out of the chat provider request.
+Weekly recurrence uses seven-day intervals. Monthly, quarterly, and yearly recurrence calculates dates from the original anchor, preserving intent across short months and leap years. The scheduler exposes the oldest unconfirmed occurrence and advances only on confirmation. It uses an atomic conditional update and a database uniqueness constraint.
 
-## Account isolation and security
+CSV preview validates the header and rows, checks duplicates, and records a receipt for the file hash. Confirmation compares the uploaded bytes to the receipt, validates again, and serializes imports for the same account before inserting all accepted rows in one transaction. A successful retry returns the same result. Exports protect formula-like text and stream account-filtered rows. PDF reports use the same aggregate service and render data in memory.
 
-- All expense and summary queries filter on the server-resolved user ID. API schemas reject extra fields, including attempted owner overrides.
-- SQLAlchemy sends values as parameters. React renders descriptions and assistant messages as text. Validation responses omit supplied field values, and API responses carry `Cache-Control: no-store`.
-- The Vite proxy uses same-origin requests. API credentialed CORS is unnecessary for this architecture. Authentication limits apply by client IP and AI limits by account in a single worker.
-- The backend reads secrets from its environment. It hides SQL parameter values and returns sanitized database and provider errors. Error handling leaves the rest of the app operational when the provider fails.
+The notification center materializes in-app events when it is read. Keys distinguish budget scope and threshold, recurring occurrence and due status, and goal milestones. Unique constraints and conflict handling prevent duplicates, including concurrent refreshes. Read actions run under account ownership and CSRF validation.
+
+## Access and privacy
+
+All V2 queries and mutations get the authenticated account from the server. Record IDs are checked within that account and unknown or differently owned resources return 404. Mutations use CSRF tokens and server-side validation. Sessions are HttpOnly and SameSite Strict. Password changes require the current password, update the Argon2id hash, and revoke all other sessions. Sign-in serializes session issuance with password changes. Ordinary API write bodies and CSV files are separately bounded.
+
+The V1 AI provider continues to handle expense categorization and interpretation of spending questions. The server owns its account-scoped SQL query and answer formatting. Deterministic V2 calculations do not call the provider.

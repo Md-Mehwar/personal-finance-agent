@@ -84,6 +84,7 @@ def compare_months(db: Session, user_id: str, month: str, reference: date, exist
     matched = start <= reference < end
     current = (existing if existing and not matched else summarize(db, user_id, start, reference if matched else end))
     previous = None
+    previous_categories = {}
     if prior_month:
         prior_start, prior_end = parse_month(prior_month)
         if matched:
@@ -91,8 +92,10 @@ def compare_months(db: Session, user_id: str, month: str, reference: date, exist
         historical = summarize(db, user_id, prior_start, prior_end)
         if historical.transaction_count:
             previous = historical
+            previous_categories = historical.category_totals
     comparison = Comparison(
         current_month=month, previous_month=prior_month, matched_days=matched, current=current, previous=previous,
+        current_categories=current.category_totals, previous_categories=previous_categories,
         expense_change_percent=percentage(current.expense_paise - previous.expense_paise, previous.expense_paise) if previous else None,
         income_change_percent=percentage(current.income_paise - previous.income_paise, previous.income_paise) if previous else None,
     )
@@ -111,6 +114,12 @@ def insights(summary: Summary, comparison: Comparison, budget_usage: float | Non
         messages.append(f"Recorded expenses were {direction} {abs(comparison.expense_change_percent):g}% in the monthly comparison.")
     if comparison.previous and comparison.current.net_savings_paise > comparison.previous.net_savings_paise:
         messages.append("Net savings increased in the monthly comparison.")
+    food = "Food and Dining"
+    previous_food = comparison.previous_categories.get(food, 0)
+    food_change = percentage(comparison.current_categories.get(food, 0) - previous_food, previous_food)
+    if food_change is not None and food_change != 0:
+        direction = "increased" if food_change > 0 else "decreased"
+        messages.append(f"Food and Dining spending {direction} by {abs(food_change):g}% in the monthly comparison.")
     if budget_usage is not None:
         messages.append(f"You used {budget_usage:g}% of the selected month's overall budget.")
     return messages

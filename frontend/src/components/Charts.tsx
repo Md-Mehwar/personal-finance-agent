@@ -1,5 +1,5 @@
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { Budget, Daily, MonthTotal } from '../types-finance'
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { Budget, Comparison, Daily, MonthTotal } from '../types-finance'
 import { formatMoney, monthLabel } from '../utils'
 
 const colors = Array.from({ length: 10 }, (_, index) => `var(--chart-${index + 1})`)
@@ -55,12 +55,33 @@ export function SavingsChart({ rows }: { rows: MonthTotal[] }) {
   </ResponsiveContainer></div>
 }
 
+export function CategoryComparison({ comparison }: { comparison: Comparison }) {
+  const categories = new Set([...Object.keys(comparison.current_categories), ...Object.keys(comparison.previous_categories)])
+  const rows = [...categories].map((category) => ({
+    category,
+    current: comparison.current_categories[category] ?? 0,
+    previous: comparison.previous_categories[category] ?? 0,
+  }))
+  if (!rows.length) return <p className="empty-state">No categories in the comparison periods.</p>
+  return <><p className="muted">{comparison.matched_days ? 'Matching days through today' : 'Full calendar months'}</p>
+    <div className="chart-box" style={{ height: Math.max(235, rows.length * 37 + 60) }}>
+      <ResponsiveContainer width="100%" height="100%"><BarChart data={rows} layout="vertical" margin={{ right: 8 }}>
+        <CartesianGrid stroke={grid} horizontal={false} /><XAxis type="number" tickFormatter={axisMoney} tick={ticks} />
+        <YAxis type="category" dataKey="category" tick={ticks} width={112} /><Tooltip contentStyle={tooltip} formatter={currency} />
+        <Legend /><Bar dataKey="current" name={monthLabel(comparison.current_month)} fill="var(--chart-1)" maxBarSize={16} isAnimationActive={false} />
+        {comparison.previous_month && comparison.previous && <Bar dataKey="previous" name={monthLabel(comparison.previous_month)} fill="var(--chart-4)" maxBarSize={16} isAnimationActive={false} />}
+      </BarChart></ResponsiveContainer>
+    </div>
+  </>
+}
+
 export function BudgetChart({ budgets }: { budgets: Budget[] }) {
   return budgets.length ? <div className="chart-box"><ResponsiveContainer width="100%" height="100%">
     <BarChart data={budgets} layout="vertical" margin={{ left: 4, right: 8 }}>
-      <CartesianGrid stroke={grid} horizontal={false} /><XAxis type="number" tickFormatter={(value) => `${value}%`} tick={ticks} />
+      <CartesianGrid stroke={grid} horizontal={false} /><XAxis type="number" domain={[0, (max) => Math.max(100, max)]} tickFormatter={(value) => `${value}%`} tick={ticks} />
       <YAxis type="category" dataKey="category" tick={ticks} width={90} /><Tooltip contentStyle={tooltip} formatter={(value) => `${value}%`} />
-      <Bar dataKey="used_percent" name="Budget used" isAnimationActive={false}>{budgets.map((item) => <Cell key={item.id} fill={item.exceeded_paise ? 'var(--negative)' : 'var(--chart-1)'} />)}</Bar>
+      <Bar dataKey="used_percent" name="Budget used" maxBarSize={24} radius={[0, 5, 5, 0]} isAnimationActive={false}>{budgets.map((item) => <Cell key={item.id} fill={item.exceeded_paise ? 'var(--negative)' : 'var(--chart-1)'} />)}</Bar>
+      <ReferenceLine x={100} stroke="var(--warning)" strokeDasharray="4 3" />
     </BarChart>
   </ResponsiveContainer></div> : <p className="empty-state">Set a budget to see its utilization.</p>
 }

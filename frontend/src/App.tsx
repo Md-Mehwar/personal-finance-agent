@@ -41,7 +41,11 @@ function FinanceApp() {
   }, [])
 
   async function signOut() {
-    await logout()
+    try {
+      await logout()
+    } catch (failure) {
+      if (!(failure instanceof ApiError && failure.status === 401)) throw failure
+    }
     setUser(null)
     navigate('/', { replace: true })
   }
@@ -57,9 +61,10 @@ function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
   const preferences = useResource<AccountSettings>('/settings')
   const now = new Date(`${currentAppDate(timezone).slice(0, 7)}-01T00:00:00Z`)
   if (preferences.data?.preferences.dashboard_period === 'previous') now.setUTCMonth(now.getUTCMonth() - 1)
+  const initialMonth = now.toISOString().slice(0, 7)
   return <Layout user={user} onLogout={onLogout}>
     <Suspense fallback={<Status loading />}><Routes>
-      <Route index element={preferences.loading ? <Status loading /> : <Dashboard user={user} timezone={timezone} initialMonth={now.toISOString().slice(0, 7)} />} />
+      <Route index element={preferences.loading ? <Status loading /> : <Dashboard key={initialMonth} user={user} timezone={timezone} initialMonth={initialMonth} />} />
       <Route path="transactions" element={<Transactions timezone={timezone} />} />
       <Route path="income" element={<Transactions key="income" timezone={timezone} incomeOnly />} />
       <Route path="budgets" element={<Budgets timezone={timezone} />} />

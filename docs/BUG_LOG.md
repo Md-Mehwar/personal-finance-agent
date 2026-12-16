@@ -43,3 +43,12 @@
 | Root cause | The first server run included migration and cold startup. Browser capture and a second browser context consumed time in the longer workflow. |
 | Fix | Expose server startup logs, allow more time for the full workflow, set separate action timeouts, and focus the first page before its final logout. |
 | Verification | The final desktop and mobile tests passed against PostgreSQL. |
+
+## V2 verification
+
+| Issue | Reproduction and observed result | Fix and verification |
+| --- | --- | --- |
+| Existing Chrome assertions matched two tables | Saving an expense on the V2 overview displayed the same record in Recent transactions and Largest expenses. The V1 locator was ambiguous. | Scoped the existing assertions to Recent transactions and navigated to the dedicated assistant route. The V1 desktop and mobile workflows passed. |
+| CSV template could not stream | Downloading the template passed string dates to an encoder that calls `isoformat()`. Streaming raised an attribute error. | The fixture rows now pass date objects. The template and exported ledger rows use the same encoder, and the template test passed. |
+| Selected-month CSV export returned 422 | FastAPI handled the strict filter model separately from the month parameter, so the filter rejected the supplied month. | Moved the month parameter into the export query schema. Tests verified selected-month and type filters and CSV content in Swagger. |
+| Reports pulled chart dependencies into the startup bundle | The production build reported an 807 kB entry chunk and an ineffective dynamic import after Reports imported its period picker from Analytics. | Moved the picker to a shared component. Vite split the charts again and the production build completed without that warning. |

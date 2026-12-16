@@ -1,37 +1,36 @@
-# Browser walkthrough
+# V2 walkthrough
 
-These screenshots were captured by Playwright in Chrome on 16 December 2026. They show synthetic accounts in an isolated PostgreSQL test database with `AI_PROVIDER=mock`.
+These screenshots were captured by Playwright in Chrome from the completed V2 browser workflow. The account and financial records are synthetic. All four images show the same account and backend-calculated totals.
 
-## Register and sign in
+## Desktop
 
-Start at **Sign in to your account**. Choose **Create an account**, enter a name, email and password, and submit. Registration opens the dashboard. Sign out and sign back in to check the credentials and restore the account.
+The overview shows ₹5,000.00 in income and ₹305.00 in expenses. Net savings is ₹4,695.00 and the savings rate is 93.9%. The budget warning, upcoming schedule, goal progress, and ledger panels use that account’s saved records.
 
-![Sign-in page with email and password fields](screenshots/01-sign-in.png)
+**Dark theme**
 
-![Account registration page with name, email and password fields](screenshots/02-registration.png)
+![Dark desktop V2 dashboard with sidebar, totals, charts, budgets and recent transactions](screenshots/v2-dark-desktop.png)
 
-## Save an expense with a category override
+**Light theme**
 
-Under **Add an expense**, enter `Lunch at restaurant` and `125.50`. Keep the current date. **Suggest category** displays **Food and Dining**. Choose **Use suggestion** to apply it, then choose **Groceries** from the category menu and save. The stored row shows Groceries and ₹125.50.
+![Light desktop V2 dashboard with the same financial data and charts](screenshots/v2-light-desktop.png)
 
-![Expense form showing Food and Dining suggested with Groceries selected manually](screenshots/03-category-override.png)
+## Mobile
 
-## Open the monthly dashboard
+The menu button opens the separate navigation drawer. The theme control persists the selected preference when the page is refreshed.
 
-Add a ₹240.00 Metro pass in Transportation and a ₹399.00 Netflix subscription in Entertainment. The dashboard shows ₹764.50 across three expenses. The donut and legend show their three categories. Change the viewing period to an empty month, then return to the current month and reload to see the saved figures again.
+| Dark theme | Light theme |
+| --- | --- |
+| ![Dark mobile overview with income, expenses, savings and budget figures](screenshots/v2-dark-mobile.png) | ![Light mobile overview displaying the same summary](screenshots/v2-light-mobile.png) |
 
-![Monthly dashboard with a three-category chart, three transactions and total spending of ₹764.50](screenshots/04-dashboard.png)
+## Try the workflow
 
-## Ask My Spending
+1. Register a test account. Switch between Dark, Light, and System in the navigation bar.
+2. Add salary on **Income** and an expense on **Transactions**. Edit a record, filter the ledger, and confirm a deletion.
+3. Set a limit in **Budgets**. Return to **Overview** to see actual spending and warnings.
+4. Create a target on **Savings Goals** and record a contribution. Mark a goal completed in its edit form if appropriate.
+5. Create a schedule in **Recurring Payments**. A due occurrence appears in the due group. Use **Confirm payment** to record it and advance the schedule.
+6. Open **Reports**, download the sample CSV, preview rows, review any invalid or duplicate entries, and confirm import. Download filtered transactions from **Transactions** or a PDF from **Reports**.
+7. Open the notification bell and mark messages as read. Change your display name, initial dashboard month, or password under **Settings**.
+8. Use **Ask My Spending** for the existing expense assistant. With the mock provider, compare a monthly expense answer directly to the overview.
 
-Select **How much did I spend this month?**. The reply names the month and gives the same ₹764.50 as the dashboard. Ask **How much did I spend last year?** to see a clarification. Reply with **December 2026** to see the matching total again.
-
-![Spending assistant showing the monthly total and a follow-up clarification](screenshots/05-spending-assistant.png)
-
-## Verify account isolation
-
-Open a separate browser session and register the second test user. Its dashboard starts empty. Save a Design course under Education for ₹89.20. That account sees only its course and its assistant answers ₹89.20. The first account still sees its own three expenses and ₹764.50. Sign out and reload to confirm the private dashboard requires authentication.
-
-![Second account with only Education spending and a total of ₹89.20](screenshots/06-account-isolation.png)
-
-To regenerate the screenshots, run `PFA_CAPTURE_SCREENSHOTS=1 npm run e2e` from `frontend/` after installing the Playwright browser. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome and `PFA_E2E_DATABASE_URL` to use a dedicated PostgreSQL database.
+Regenerate the four images from `frontend/` with `PFA_CAPTURE_V2_SCREENSHOTS=1 npm run e2e`. Use `PLAYWRIGHT_CHANNEL=chrome` for installed Chrome. The test server defaults to temporary SQLite and the mock AI provider.

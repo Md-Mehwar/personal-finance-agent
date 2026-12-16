@@ -57,6 +57,8 @@ class Comparison(Read):
     matched_days: bool
     current: Totals
     previous: Totals | None
+    current_categories: dict[str, int]
+    previous_categories: dict[str, int]
     expense_change_percent: float | None
     income_change_percent: float | None
 

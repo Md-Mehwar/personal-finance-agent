@@ -43,6 +43,11 @@ def test_summaries_match_saved_records_and_zero_baseline(client):
     assert client.get("/api/analytics?period=custom&start=2024-12-31&end=2024-01-01").status_code == 422
     assert client.get("/api/overview?month=2024-11").json()["summary"]["savings_rate"] is None
     assert percentage(-125, 1000) == -12.5
+    add_expense(client, amount="20.00", date="2024-11-28", key="prior-food")
+    month = client.get("/api/analytics?month=2024-12").json()
+    assert month["comparison"]["current_categories"] == {"Food and Dining": 3726}
+    assert month["comparison"]["previous_categories"] == {"Food and Dining": 2000}
+    assert any("increased by 86.3%" in message for message in month["insights"])
 
 
 def test_goal_contributions_are_editable_and_separate_from_expenses(client):

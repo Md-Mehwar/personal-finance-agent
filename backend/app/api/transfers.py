@@ -34,6 +34,8 @@ async def read_csv(request: Request) -> bytes:
 
 
 Upload = Annotated[bytes, Depends(read_csv)]
+CSV_DOWNLOAD = {200: {"content": {"text/csv": {"schema": {"type": "string"}}}}}
+CSV_UPLOAD = {"requestBody": {"required": True, "content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}}}}
 
 
 def csv_download(rows, filename):
@@ -41,7 +43,7 @@ def csv_download(rows, filename):
                              headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-@router.get("/transactions/export")
+@router.get("/transactions/export", response_class=StreamingResponse, responses=CSV_DOWNLOAD)
 def export_transactions(filters: Annotated[ExportFilters, Query()], user: Account, db: Store):
     if filters.month:
         start, end = parse_month(filters.month)
@@ -50,7 +52,7 @@ def export_transactions(filters: Annotated[ExportFilters, Query()], user: Accoun
     return csv_download(rows, "transactions.csv")
 
 
-@router.get("/transactions/import/template")
+@router.get("/transactions/import/template", response_class=StreamingResponse, responses=CSV_DOWNLOAD)
 def import_template(_user: Account):
     return csv_download([
         {"description": "Example salary", "kind": "income", "category": "Salary", "amount_paise": 4000000,
@@ -60,11 +62,11 @@ def import_template(_user: Account):
     ], "transaction-template.csv")
 
 
-@router.post("/transactions/import/preview", response_model=Preview)
+@router.post("/transactions/import/preview", response_model=Preview, openapi_extra=CSV_UPLOAD)
 def preview(user: Account, db: Store, _csrf: CSRF, raw: Upload):
     return preview_csv(db, user.id, raw, get_settings().csv_max_rows, today())
 
 
-@router.post("/transactions/import/{batch_id}/confirm", response_model=ImportResult)
+@router.post("/transactions/import/{batch_id}/confirm", response_model=ImportResult, openapi_extra=CSV_UPLOAD)
 def confirm(batch_id: str, user: Account, db: Store, _csrf: CSRF, raw: Upload):
     return confirm_import(db, user.id, batch_id, raw, get_settings().csv_max_rows, today())

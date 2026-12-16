@@ -1,27 +1,35 @@
-# Test case matrix
+# V2 test case matrix
 
-Verification ran on 16 December 2026 with Python 3.13, Node 24.14.0, PostgreSQL 17.11, and Chrome controlled by Playwright. The browser used an isolated PostgreSQL database. Pytest used in-memory SQLite and separate PostgreSQL schemas. The accounts and transactions were synthetic.
+All test accounts, transactions, and reports used synthetic fixtures. PostgreSQL integration tests created isolated schemas, and the Chrome PostgreSQL run used a dedicated database. The migration fixture seeded V1 accounts, sessions, and expenses before upgrading.
 
-| ID | Use case | Scenario and inputs | Expected result | Actual result | Status |
-| --- | --- | --- | --- | --- | --- |
-| TC-01 | UC-01 | Register, sign out, sign back in, reload, sign out again | Session restores on refresh and logout revokes access | Chrome restored the signed-in account and returned to sign-in after logout and reload | Pass |
-| TC-02 | UC-01 | Re-register the same email with different capitalization | One account and `409` | Normalized email resolved to the existing account and returned `409` | Pass |
-| TC-03 | UC-01 | Sign in with a wrong password, then restore an expired session | `401` in both cases | Both returned `401`; expired session reported `session_expired` | Pass |
-| TC-04 | UC-01 | Sign in again, submit the old CSRF token and then the old session cookie | Fresh token works, old token gives `403`, old session gives `401` | Rotated token authenticated chat; both old values were rejected | Pass |
-| TC-05 | UC-02 | Save ₹125.50 and reload; check persisted total after API restart | `12550` paise in storage and ₹125.50 in the transaction table | API stored `12550`; Chrome showed ₹125.50 after reload; PostgreSQL retained earlier test accounts' totals after API restart | Pass |
-| TC-06 | UC-02 | Submit blank description, zero or negative amounts, three decimals, unsupported category, malformed or future dates | `422` on invalid inputs | API returned `422`; valid leap date `2024-02-29` was accepted | Pass |
-| TC-07 | UC-02 | Replay the same request and key, then change the amount or description with that same key | Same record on replay; `409` on conflicting payload | API returned the same ID, rejected the change, and retained one row | Pass |
-| TC-08 | UC-02 | Add ₹0.01 on a 390 px viewport | Save succeeds, date is available, and the page fits the viewport | Chrome showed ₹0.01 and the Date column without document overflow | Pass |
-| TC-09 | UC-03 | Suggest a category for `Lunch at restaurant`, accept it, override it with Groceries, and save | Food and Dining suggested, Groceries stored | Browser showed the suggestion and saved the manually selected Groceries category | Pass |
-| TC-10 | UC-03 | Exercise the five example descriptions and an unsupported model category | Expected supported categories; `503` for invalid model output | All five matched; unsupported output was rejected | Pass |
-| TC-11 | UC-03 | Remove live credentials; simulate upstream `401`, `429`, timeout and network error | Helpful AI error; manual entry still available | Missing configuration returned `503` and manual save worked. Mock HTTP tests verified upstream error handling | Pass |
-| TC-12 | UC-04 | Add ₹125.50, ₹240.00, and ₹399.00, then select another month | ₹764.50 and count 3 with matching categories; empty month shows zero | Chrome rendered three chart slices and showed ₹0.00 for January 2000. API category amounts reconciled exactly | Pass |
-| TC-13 | UC-04 | Verify leap February, December rollover, adjacent months, and invalid year zero | Correct month bounds and `422` for invalid query | Unit and API outcomes matched, including no December amount in November totals | Pass |
-| TC-14 | UC-05 | Ask for the total, food spending, top category, and count | Figures match backend aggregates and name the month | Chrome and API answers matched the selected month and stored figures | Pass |
-| TC-15 | UC-05 | Ask about last year, then reply with a month. Resolve `last month` across New Year in Asia/Kolkata | Ask which month, answer the follow-up, resolve December from January | Browser and API accepted the clarification. A fixed-clock unit test resolved December 2026 correctly | Pass |
-| TC-16 | UC-05 | Simulate the live adapter with the wrong tool, another account field, invalid category, and a changed explicit month | Backend rejects all invalid tool requests | Mock HTTP tests verified argument validation using the real OpenAI SDK | Pass |
-| TC-17 | UC-06 | Register two users, each with distinct expense records; compare lists, category totals, and chat | Each account sees its own rows and figures | Browser and API tests showed different totals and separate categories and answers | Pass |
-| TC-18 | UC-06 | Call a private route signed out, send a missing CSRF token, or inject a `user_id` field | `401`, `403`, and `422`, respectively | All three attempts were denied and no account records were returned | Pass |
-| TC-19 | UC-03, UC-05 | Run real OpenAI category and spending requests with a configured model and account | Live Responses API requests succeed | Mock transport tested. No authorized key or model was provided for a live run | Not run |
+| Verification | V1 baseline | V2 result |
+| --- | --- | --- |
+| Pytest on SQLite | 33 passed | 56 passed, 1 PostgreSQL-only concurrency test skipped |
+| Pytest on PostgreSQL | 33 passed | 57 passed, including concurrent recurring confirmation |
+| Chrome on SQLite | 2 passed | 3 passed |
+| Chrome on PostgreSQL | Not part of this baseline rerun | 3 passed |
+| Production frontend build | Passed | Passed |
+| Seeded migration and schema parity | V1 schema applied in browser startup | Passed on SQLite and PostgreSQL |
 
-The final Pytest run passed 33 tests on SQLite and 33 on PostgreSQL. Playwright passed both Chrome tests against PostgreSQL. Alembic reached `0002_remove_email_index` and reported schema parity on SQLite and PostgreSQL. The TypeScript and Vite production build succeeded.
+| Area | Scenario | Verified result |
+| --- | --- | --- |
+| V1 authentication | Register, normalize email, log in, restore and expire sessions, and log out | Existing authentication and CSRF behavior held on both databases. |
+| V1 AI | Suggest a category, override it, and ask a spending question | The mock provider still classified the description and returned the same totals as the dashboard. |
+| Themes and navigation | Default Dark, select Light, refresh, choose System, and use mobile navigation | Theme preference persisted and followed the emulated system theme. The mobile drawer closed on navigation and the page stayed within the viewport. |
+| Income | Create, retry, filter, edit, delete, and submit an unsupported category | Paise were exact, matching create retries returned the same ID, invalid categories received 422, and cross-account IDs received 404. |
+| Unified transactions | Filter descriptions, amounts and category, paginate, sort, edit or delete expenses | Results were account-scoped, literal search characters remained literal, and dashboard spending updated. |
+| Budgets | Save separate overall and category budgets, cross 80% and 100%, delete an expense | Status boundaries used integer comparisons. Usage followed the saved ledger and duplicate budgets returned 409. |
+| Analytics | Year and custom range queries, daily averages, reporting totals, zero income and matched prior months | Totals and category splits reconciled, invalid ranges were rejected, and zero denominators produced unavailable percentages. |
+| Savings goals | Seed, add, edit, delete, and replay contributions, mark a goal completed | Saved, remaining, and completion figures updated without creating expenses. Foreign contribution IDs were rejected. |
+| Recurring payments | Pause, resume, confirm an overdue payment, retry and run concurrent confirmations | Leap-year and anchor-date rules held. Concurrent PostgreSQL confirmations returned one receipt and one transaction. |
+| Notifications | Compare budget milestones and goal and recurring alerts, mark one or all as read | Events were deduplicated and the unread count reflected read state. Another account could not mark an event as read. |
+| CSV | Preview, reject invalid headers and rows, confirm, retry, export selected records | Preview created no transactions, retries did not duplicate rows, malformed and oversized files were rejected, and exports guarded formula-leading text. |
+| PDF | Generate monthly, yearly, and custom statements | The extracted rupee amounts matched the ledger and excluded another account’s expenses. Signed-out downloads were denied. |
+| Account settings | Change display name, choose the previous month and reload, try the wrong password, then change it | The selected dashboard month persisted. The active session still worked and the other session was revoked. The old password was rejected. |
+| V1 migration | Seed an old schema, upgrade, and compare metadata | Existing account email, session ownership, and expense amount remained intact. Alembic reported schema parity. |
+
+## Verification commands
+
+Run Pytest from `backend/` using `.venv/bin/pytest`. To run the same tests on dedicated PostgreSQL, point `PFA_TEST_POSTGRES_URL` at the test database first. The concurrency case intentionally skips on SQLite.
+
+Run Playwright from `frontend/` using `npm run e2e`. Its three cases cover the existing end-to-end expense flow, the mobile layout, and the full V2 workflow. Use `PLAYWRIGHT_CHANNEL=chrome` for installed Chrome and `PFA_E2E_DATABASE_URL` for the dedicated PostgreSQL run. Run `npm run build` for the production build.

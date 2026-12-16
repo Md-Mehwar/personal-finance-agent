@@ -135,3 +135,18 @@ def test_settings_password_change_revokes_other_sessions(client):
         assert second.get("/api/auth/me").status_code == 401
         assert write(second, "POST", "/api/auth/login", {"email": email, "password": "long-test-password"}).status_code == 401
         assert write(second, "POST", "/api/auth/login", {"email": email, "password": "new-example-password"}).status_code == 200
+
+
+def test_private_routes_and_csv_contract(client):
+    for path in ("/api/transactions", "/api/overview", "/api/analytics", "/api/settings", "/api/notifications"):
+        assert client.get(path).status_code == 401
+    register(client, "request-boundaries@example.com")
+    assert client.put("/api/settings/preferences", json={"dashboard_period": "previous"}).status_code == 403
+    assert client.get("/api/transactions", params={"user_id": "someone-else"}).status_code == 422
+    recorded = add_expense(client, description="100% paper & supplies")
+    add_expense(client, description="Other supplies", key="price-filter-key")
+    found = client.get("/api/transactions", params={"search": "%"}).json()["items"]
+    assert [item["id"] for item in found] == [recorded["id"]]
+    openapi = client.get("/openapi.json").json()
+    assert "text/csv" in openapi["paths"]["/api/transactions/export"]["get"]["responses"]["200"]["content"]
+    assert "text/csv" in openapi["paths"]["/api/transactions/import/preview"]["post"]["requestBody"]["content"]

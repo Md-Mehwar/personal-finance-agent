@@ -98,6 +98,7 @@ test('themes, ledger editing, budgets, savings, and recurring confirmations', as
 
   await nav.getByRole('link', { name: 'Analytics' }).click()
   await expect(page.getByRole('heading', { name: 'Twelve-month net savings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Monthly category comparison' })).toBeVisible()
   await expect(page.getByText('₹5,000.00').first()).toBeVisible()
 
   await nav.getByRole('link', { name: 'Reports' }).click()
@@ -128,7 +129,16 @@ test('themes, ledger editing, budgets, savings, and recurring confirmations', as
   await page.getByRole('button', { name: 'Update password' }).click()
   await expect(page.getByRole('status')).toContainText('Password updated.')
 
+  await page.getByLabel('Default dashboard month').selectOption('previous')
+  await page.getByRole('button', { name: 'Save preferences' }).click()
+  await expect(page.getByRole('status')).toContainText('Preferences saved.')
   await nav.getByRole('link', { name: 'Overview' }).click()
+  const prior = new Date(`${today.slice(0, 7)}-01T00:00:00Z`)
+  prior.setUTCMonth(prior.getUTCMonth() - 1)
+  await expect(page.getByLabel('Select month')).toHaveValue(prior.toISOString().slice(0, 7))
+  await page.reload()
+  await expect(page.getByLabel('Select month')).toHaveValue(prior.toISOString().slice(0, 7))
+  await page.getByLabel('Select month').fill(today.slice(0, 7))
   await expect(page.getByRole('region', { name: /summary$/i })).toContainText('₹305.00')
   await page.getByLabel('Theme', { exact: true }).selectOption('dark')
   await screenshot(page, 'dark-desktop')
