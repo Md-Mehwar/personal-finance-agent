@@ -6,7 +6,8 @@ export function PageHeader({ title, detail, actions }: { title: string; detail?:
 }
 
 export function Card({ title, action, children, className = '' }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`card ${className}`}><header className="section-heading"><h2>{title}</h2>{action}</header>{children}</section>
+  const heading = useId()
+  return <section className={`card ${className}`} aria-labelledby={heading}><header className="section-heading"><h2 id={heading}>{title}</h2>{action}</header>{children}</section>
 }
 
 export function Dialog({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
@@ -55,4 +56,15 @@ export function MonthSelect({ value, onChange }: { value: string; onChange: (mon
 
 export function Status({ loading, error }: { loading?: boolean; error?: string }) {
   return error ? <p className="error" role="alert">{error}</p> : loading ? <p className="muted" role="status">Loading…</p> : null
+}
+
+export function useRequestKey() {
+  const pending = useRef<{ body: string; key: string } | null>(null)
+  return {
+    keyFor: (body: string) => {
+      if (pending.current?.body !== body) pending.current = { body, key: crypto.randomUUID() }
+      return pending.current.key
+    },
+    clear: () => { pending.current = null },
+  }
 }

@@ -6,11 +6,14 @@ import { SpendingChat } from './components/SpendingChat'
 import { ThemeProvider } from './components/Theme'
 import { PageHeader, Status } from './components/UI'
 import { Budgets } from './pages/Budgets'
+import { Goals } from './pages/Goals'
+import { Recurring } from './pages/Recurring'
 import { Transactions } from './pages/Transactions'
 import { ApiError, bootstrapCsrf, getMe, logout } from './services/api'
 import type { User } from './types'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Analytics = lazy(() => import('./pages/Analytics'))
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -42,6 +45,9 @@ export default function App() {
           <Route path="transactions" element={<Transactions timezone={timezone} />} />
           <Route path="income" element={<Transactions key="income" timezone={timezone} incomeOnly />} />
           <Route path="budgets" element={<Budgets timezone={timezone} />} />
+          <Route path="analytics" element={<Analytics timezone={timezone} />} />
+          <Route path="goals" element={<Goals timezone={timezone} />} />
+          <Route path="recurring" element={<Recurring timezone={timezone} />} />
           <Route path="assistant" element={<><PageHeader title="Spending assistant" detail="Ask about your recorded expenses for a specific month." /><SpendingChat /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes></Suspense>

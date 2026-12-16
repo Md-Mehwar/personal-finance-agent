@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeftRight, ChartNoAxesCombined, CircleDollarSign, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Wallet, X } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, ChartNoAxesCombined, CircleDollarSign, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Target, Wallet, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { ThemeSelect } from './Theme'
 import { Dialog } from './UI'
@@ -10,6 +10,9 @@ const nav = [
   { path: '/transactions', title: 'Transactions', icon: ArrowLeftRight },
   { path: '/income', title: 'Income', icon: CircleDollarSign },
   { path: '/budgets', title: 'Budgets', icon: Wallet },
+  { path: '/analytics', title: 'Analytics', icon: ChartNoAxesCombined },
+  { path: '/goals', title: 'Savings Goals', icon: Target },
+  { path: '/recurring', title: 'Recurring Payments', icon: CalendarClock },
   { path: '/assistant', title: 'Ask My Spending', icon: Sparkles },
 ]
 

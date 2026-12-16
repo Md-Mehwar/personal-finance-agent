@@ -28,7 +28,7 @@ async function enterExpense(form: Locator, description: string, amount: string) 
 
 async function save(page: Page, form: Locator, description: string) {
   await form.getByRole('button', { name: 'Save expense' }).click()
-  await expect(page.getByRole('row').filter({ hasText: description })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: description })).toBeVisible()
 }
 
 test('registers, signs in, tracks spending, clarifies a question, and isolates accounts', async ({ page, browser, baseURL }) => {
@@ -66,7 +66,7 @@ test('registers, signs in, tracks spending, clarifies a question, and isolates a
   await form.getByLabel('Category').selectOption('Groceries')
   await capture(form, '03-category-override')
   await save(page, form, 'Lunch at restaurant')
-  await expect(page.getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toContainText('Groceries')
+  await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toContainText('Groceries')
 
   await enterExpense(form, 'Metro pass', '240.00')
   await form.getByLabel('Category').selectOption('Transportation')
@@ -78,7 +78,7 @@ test('registers, signs in, tracks spending, clarifies a question, and isolates a
   await page.reload()
   await expect(summary).toContainText('₹764.50')
   const dashboardTotal = (await summary.locator('.summary-primary > strong').innerText()).trim()
-  await expect(page.getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toContainText('₹125.50')
+  await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toContainText('₹125.50')
   await expect(page.locator('.category-list')).toContainText('Transportation')
   await expect(page.locator('path.recharts-sector')).toHaveCount(3)
   await capture(page, '04-dashboard')
@@ -110,7 +110,7 @@ test('registers, signs in, tracks spending, clarifies a question, and isolates a
     await enterExpense(otherForm, 'Design course', '89.20')
     await otherForm.getByLabel('Category').selectOption('Education')
     await save(second, otherForm, 'Design course')
-    await expect(second.getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toHaveCount(0)
+    await expect(second.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: 'Lunch at restaurant' })).toHaveCount(0)
     await second.getByRole('link', { name: 'Ask My Spending' }).click()
     await second.getByRole('button', { name: 'How much did I spend this month?' }).click()
     await expect(second.locator('.assistant-response')).toContainText('₹89.20')
@@ -118,7 +118,7 @@ test('registers, signs in, tracks spending, clarifies a question, and isolates a
     await second.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Overview' }).click()
     await expect(second.getByRole('region', { name: `${monthName} summary` })).toContainText('₹89.20')
     await capture(second, '06-account-isolation')
-    await expect(page.getByRole('row').filter({ hasText: 'Design course' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: 'Design course' })).toHaveCount(0)
   } finally {
     await other.close()
   }
@@ -137,7 +137,7 @@ test('mobile layout keeps the expense workflow and transaction date available', 
   const form = page.getByRole('form', { name: 'Add an expense' })
   await enterExpense(form, 'Mobile purchase', '0.01')
   await save(page, form, 'Mobile purchase')
-  await expect(page.getByRole('columnheader', { name: 'Date' })).toBeVisible()
-  await expect(page.getByRole('row').filter({ hasText: 'Mobile purchase' })).toContainText('₹0.01')
+  await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('columnheader', { name: 'Date' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Recent transactions' }).getByRole('row').filter({ hasText: 'Mobile purchase' })).toContainText('₹0.01')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

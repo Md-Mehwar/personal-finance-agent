@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.database import Base
 from app.models import AuthSession, Expense, User  # noqa: F401
 from app.models.ledger import Budget, Income  # noqa: F401
+from app.models.planning import Contribution, RecurringOccurrence, RecurringSchedule, SavingsGoal  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
