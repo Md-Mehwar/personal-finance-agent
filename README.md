@@ -99,6 +99,8 @@ OpenAI receives the description during a category suggestion, or the question an
 
 ## Verification commands
 
+From the repository root, run Pytest. To check schema parity, first apply the migrations to the database configured in `backend/.env`.
+
 ```bash
 cd backend
 .venv/bin/pytest
@@ -114,9 +116,11 @@ npm run e2e
 npm run build
 ```
 
-`PLAYWRIGHT_CHANNEL=chrome npm run e2e` uses local Chrome. Browser tests boot the API and Vite on ports 8011 and 4179. They apply the migrations to a temporary SQLite database by default. To verify PostgreSQL, use a dedicated test database and export `PFA_E2E_DATABASE_URL` for Playwright. Set `PFA_TEST_POSTGRES_URL` when running Pytest to run its API tests using fresh PostgreSQL schemas. Keep both settings pointed at test databases.
+`PLAYWRIGHT_CHANNEL=chrome npm run e2e` uses local Chrome. Browser tests boot the API and Vite on ports 8011 and 4179. Use a separate checkout if you have a Vite server running for this checkout. The browser tests apply the migrations to a temporary SQLite database by default. To verify PostgreSQL, use a dedicated test database and export `PFA_E2E_DATABASE_URL` for Playwright. Set `PFA_TEST_POSTGRES_URL` when running Pytest to run its API tests using fresh PostgreSQL schemas. Keep both settings pointed at test databases.
 
 See the [architecture](docs/ARCHITECTURE.md), [test case matrix](docs/TEST_CASE_MATRIX.md), [bug log](docs/BUG_LOG.md), and [browser walkthrough](docs/WALKTHROUGH.md).
+
+The walkthrough screenshots show synthetic test accounts and transactions. Keep real credentials in your ignored `backend/.env` and keep local databases out of the repository.
 
 ## Known limitations and AI tooling disclosure
 
