@@ -7,9 +7,10 @@ from app.services.monthly import parse_month
 
 
 class AIUnavailable(Exception):
-    def __init__(self, message: str = "The AI service is unavailable right now.", status_code: int = 503):
+    def __init__(self, message: str = "The AI service is unavailable right now.", status_code: int = 503, *, retryable: bool = False):
         self.message = message
         self.status_code = status_code
+        self.retryable = retryable
         super().__init__(message)
 
 

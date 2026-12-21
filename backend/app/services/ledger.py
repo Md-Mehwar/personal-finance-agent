@@ -81,8 +81,11 @@ def budget_view(budget: Budget, spending: dict[str, int], total: int) -> BudgetR
     )
 
 
-def month_budgets(db: Session, user_id: str, month: str, *, spending=None, total=None) -> list[BudgetRead]:
-    rows = db.scalars(select(Budget).where(Budget.user_id == user_id, Budget.month == month).order_by(Budget.category)).all()
+def month_budgets(db: Session, user_id: str, month: str, *, spending=None, total=None, limit: int | None = None) -> list[BudgetRead]:
+    statement = select(Budget).where(Budget.user_id == user_id, Budget.month == month).order_by(Budget.category)
+    if limit is not None:
+        statement = statement.limit(limit)
+    rows = db.scalars(statement).all()
     if not rows:
         return []
     if spending is None or total is None:

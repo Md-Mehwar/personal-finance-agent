@@ -9,11 +9,18 @@ from app.models.planning import RecurringSchedule
 from app.schemas.analytics import Analytics, Overview, PeriodQuery
 from app.schemas.ledger import LedgerFilters, Month
 from app.services.analytics import compare_months, insights, monthly_trend, period_bounds, summarize
+from app.services.financial_insights import dashboard_insights
 from app.services.ledger import filtered_transactions, month_budgets
 from app.services.monthly import parse_month
 from app.services.planning import goals_for, schedule_view
 
 router = APIRouter(tags=["financial analytics"])
+
+
+@router.get("/insights")
+def account_insights(user: Account, db: Store, month: Month | None = None):
+    reference = today()
+    return dashboard_insights(db, user.id, month or reference.isoformat()[:7], reference)
 
 
 @router.get("/overview", response_model=Overview)

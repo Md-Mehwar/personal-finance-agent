@@ -9,6 +9,7 @@ from app.models.expense import Expense
 from app.models.ledger import Budget
 from app.models.planning import RecurringSchedule
 from app.schemas.account_tools import NotificationList, Preferences
+from app.services.financial_insights import goal_pace_signals, spending_signals
 from app.services.ledger import budget_status
 from app.services.planning import goals_for
 from app.services.records import insert_for
@@ -64,10 +65,12 @@ def materialize_notifications(db: Session, user_id: str, reference: date) -> Not
     events = []
     if prefs.budget_notifications:
         events.extend(budget_events(db, user_id))
+        events.extend(spending_signals(db, user_id, reference.isoformat()[:7], reference))
     if prefs.recurring_notifications:
         events.extend(recurring_events(db, user_id, reference))
     if prefs.goal_notifications:
         events.extend(goal_events(db, user_id, reference))
+        events.extend(goal_pace_signals(db, user_id, reference))
     if events:
         existing = set(db.scalars(select(Notification.event_key).where(Notification.user_id == user_id)))
         pending = [{"user_id": user_id, "event_key": key, "message": message, "destination": page}

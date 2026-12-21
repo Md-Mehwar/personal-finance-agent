@@ -35,16 +35,16 @@ def _provider_error(error: errors.APIError) -> AIUnavailable:
     if error.code == 429:
         return AIUnavailable("Gemini is rate limited. Please try again shortly.", 429)
     if error.code in (408, 504):
-        return AIUnavailable("Gemini timed out. Please try again.")
+        return AIUnavailable("Gemini timed out. Please try again.", retryable=True)
     key_rejected = error.code == 400 and isinstance(error.message, str) and "api key" in error.message.lower()
     if error.code in (401, 403) or key_rejected:
         return AIUnavailable("Gemini rejected the credentials or access. Check the backend Gemini configuration.")
     if error.code == 404:
         return AIUnavailable("The configured Gemini model is unavailable. Check GEMINI_MODEL and project access.")
-    return AIUnavailable("Gemini is unavailable right now.")
+    return AIUnavailable("Gemini is unavailable right now.", retryable=error.code in (500, 502, 503))
 
 
-def _generate(settings: Settings, contents: str, config: types.GenerateContentConfig) -> types.Part:
+def generate(settings: Settings, contents, config: types.GenerateContentConfig, *, timeout_ms: int = 12_000) -> types.GenerateContentResponse:
     key = settings.gemini_api_key.get_secret_value().strip() if settings.gemini_api_key else ""
     model = settings.gemini_model.strip()
     if not key or not model:
@@ -53,7 +53,6 @@ def _generate(settings: Settings, contents: str, config: types.GenerateContentCo
     config = config.model_copy(update={
         "automatic_continuation": False,
         "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
-        "max_output_tokens": 1024,
     })
     try:
         with genai.Client(
@@ -62,21 +61,25 @@ def _generate(settings: Settings, contents: str, config: types.GenerateContentCo
             http_options=types.HttpOptions(
                 base_url="https://generativelanguage.googleapis.com",
                 api_version="v1beta",
-                timeout=12_000,
+                timeout=timeout_ms,
                 retry_options=types.HttpRetryOptions(attempts=1),
             ),
         ) as client:
-            response = client.models.generate_content(model=model, contents=contents, config=config)
+            return client.models.generate_content(model=model, contents=contents, config=config)
     except errors.APIError as error:
         # Upstream errors can include credentials or prompt data.
         raise _provider_error(error) from None
     except (httpx.TimeoutException, httpx2.TimeoutException):
-        raise AIUnavailable("Gemini timed out. Please try again.") from None
+        raise AIUnavailable("Gemini timed out. Please try again.", retryable=True) from None
     except (httpx.RequestError, httpx2.RequestError):
-        raise AIUnavailable("Gemini is unavailable right now.") from None
+        raise AIUnavailable("Gemini is unavailable right now.", retryable=True) from None
     except (TypeError, ValueError):
         raise InvalidAIResponse from None
 
+
+
+def _generate(settings: Settings, contents: str, config: types.GenerateContentConfig) -> types.Part:
+    response = generate(settings, contents, config.model_copy(update={"max_output_tokens": 1024}))
     candidates = response.candidates or []
     if len(candidates) != 1 or candidates[0].finish_reason != types.FinishReason.STOP:
         raise InvalidAIResponse

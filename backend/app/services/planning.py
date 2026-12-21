@@ -30,7 +30,7 @@ def goal_view(goal: SavingsGoal, contributed: int, reference: date) -> GoalRead:
     )
 
 
-def goals_for(db: Session, user_id: str, reference: date, goal_id: str | None = None) -> list[GoalRead]:
+def goals_for(db: Session, user_id: str, reference: date, goal_id: str | None = None, *, limit: int | None = None) -> list[GoalRead]:
     contributions = select(Contribution.goal_id, func.sum(Contribution.amount_paise).label("total")).where(
         Contribution.user_id == user_id,
     ).group_by(Contribution.goal_id).subquery()
@@ -39,6 +39,8 @@ def goals_for(db: Session, user_id: str, reference: date, goal_id: str | None = 
     ).where(SavingsGoal.user_id == user_id).order_by(SavingsGoal.target_date, SavingsGoal.id)
     if goal_id:
         statement = statement.where(SavingsGoal.id == goal_id)
+    if limit is not None:
+        statement = statement.limit(limit)
     return [goal_view(goal, int(total or 0), reference) for goal, total in db.execute(statement)]
 
 

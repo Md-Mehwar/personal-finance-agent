@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.ai.provider import AIUnavailable, InvalidAIResponse, suggest_category
+from app.agent.memory import reserve
 from app.api.deps import get_current_user, require_csrf
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -90,10 +91,16 @@ def category_suggestion(
     payload: CategorySuggestionRequest,
     user: User = Depends(get_current_user),
     _csrf: str = Depends(require_csrf),
+    db: Session = Depends(get_db),
 ) -> dict[str, str]:
     limiter.check(f"ai:{user.id}", 20, 60)
+    settings = get_settings()
+    if not settings.ai_enabled:
+        raise HTTPException(503, detail={"code": "ai_disabled", "message": "AI features are disabled."})
+    if settings.ai_provider == "gemini":
+        reserve(db, user.id, settings)
     try:
-        category = suggest_category(payload.description, get_settings())
+        category = suggest_category(payload.description, settings)
     except AIUnavailable as exc:
         raise HTTPException(status_code=exc.status_code, detail={"code": "ai_unavailable", "message": exc.message}) from exc
     except InvalidAIResponse as exc:
