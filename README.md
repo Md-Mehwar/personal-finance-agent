@@ -73,7 +73,19 @@ Use **Reports** for monthly, yearly, or custom-period PDF statements. PDFs inclu
 
 ### AI configuration
 
-V1's AI behavior is unchanged. The default mock provider needs no key. For the existing OpenAI provider, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and a model that supports Structured Outputs and Responses API function calling, then restart FastAPI. The key belongs only in backend configuration. OpenAI receives the selected description or the spending question and clarification. The database query, account access, and spending figures remain backend-controlled. No live or paid AI calls were made in the V2 verification. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
+The default mock provider needs no key. To use Gemini, set these values in the ignored `backend/.env`, fill in `GEMINI_API_KEY` locally with a Gemini Developer API key, and restart FastAPI.
+
+```dotenv
+AI_PROVIDER=gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Google lists Gemini 3.5 Flash-Lite as a stable model with structured outputs, function calling, and free-tier input and output. Availability and quota depend on the Google project. Google may use free-tier prompts to improve its products. [Gemini 3.5 Flash-Lite and pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing)
+
+Gemini receives the description selected for categorization or the spending question and any clarification. Category suggestions use a validated JSON schema. Ask My Spending accepts one validated request for a monthly expense summary or clarification. The server resolves the account, retrieves the records, calculates totals, and formats the reply locally. It sends Gemini no stored transactions, account or session IDs, spending totals, or tool results. Avoid including identifying information in prompts.
+
+For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL` to a model with Structured Outputs and Responses API function calling. Keep both providers’ keys in backend configuration. The regression suite uses mock or intercepted API responses and needs no provider credentials. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
 
 ### V2 API at a glance
 

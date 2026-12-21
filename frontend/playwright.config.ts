@@ -37,6 +37,7 @@ export default defineConfig({
         AI_PROVIDER: 'mock',
         OPENAI_API_KEY: '',
         OPENAI_MODEL: '',
+        GEMINI_API_KEY: '',
       },
     },
     {

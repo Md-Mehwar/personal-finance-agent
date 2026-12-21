@@ -20,6 +20,7 @@ from app.services.rate_limit import limiter
 def test_settings(monkeypatch):
     for key, value in {
         "AI_PROVIDER": "mock",
+        "GEMINI_API_KEY": "",
         "APP_ENV": "test",
         "APP_TIMEZONE": "Asia/Kolkata",
         "COOKIE_SECURE": "false",

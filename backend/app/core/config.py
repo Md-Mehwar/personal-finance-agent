@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     ai_provider: str = "mock"
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
@@ -34,8 +36,8 @@ class Settings(BaseSettings):
     @classmethod
     def validate_ai_provider(cls, value: str) -> str:
         normalized = value.strip().lower()
-        if normalized not in {"mock", "openai"}:
-            raise ValueError("AI_PROVIDER must be 'mock' or 'openai'")
+        if normalized not in {"mock", "openai", "gemini"}:
+            raise ValueError("AI_PROVIDER must be 'mock', 'openai', or 'gemini'")
         return normalized
 
     @model_validator(mode="after")
