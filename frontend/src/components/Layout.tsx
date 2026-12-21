@@ -15,6 +15,7 @@ const nav = [
   { path: '/goals', title: 'Savings Goals', icon: Target },
   { path: '/recurring', title: 'Recurring Payments', icon: CalendarClock },
   { path: '/reports', title: 'Reports', icon: FileBarChart },
+  { path: '/agent', title: 'Financial Assistant', icon: Sparkles },
   { path: '/assistant', title: 'Ask My Spending', icon: Sparkles },
   { path: '/settings', title: 'Settings', icon: Settings },
 ]

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthPage } from './components/AuthPage'
 import { Layout } from './components/Layout'
 import { SpendingChat } from './components/SpendingChat'
@@ -19,6 +19,7 @@ import type { User } from './types'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Analytics = lazy(() => import('./pages/Analytics'))
+const FinancialAssistant = lazy(() => import('./pages/FinancialAssistant'))
 
 export default function App() {
   return <ThemeProvider><BrowserRouter><FinanceApp /></BrowserRouter></ThemeProvider>
@@ -72,7 +73,9 @@ function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
       <Route path="goals" element={<Goals timezone={timezone} />} />
       <Route path="recurring" element={<Recurring timezone={timezone} />} />
       <Route path="reports" element={<Reports timezone={timezone} />} />
-      <Route path="assistant" element={<><PageHeader title="Spending assistant" detail="Ask about your recorded expenses for a specific month." /><SpendingChat /></>} />
+      <Route path="assistant" element={<><PageHeader title="Spending assistant" detail="Ask about your recorded expenses for a specific month."
+        actions={<Link className="button button-soft" to="/agent">Open financial assistant</Link>} /><SpendingChat /></>} />
+      <Route path="agent" element={<FinancialAssistant />} />
       <Route path="settings" element={preferences.data
         ? <Settings settings={preferences.data} onProfile={onProfile} refresh={preferences.refresh} onLogout={onLogout} />
         : <Status loading={preferences.loading} error={preferences.error} />} />

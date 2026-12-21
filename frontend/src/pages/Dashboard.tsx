@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BudgetChart, CategoryChart, ComparisonChart, DailyChart, SavingsChart } from '../components/Charts'
 import { ExpenseForm } from '../components/ExpenseForm'
@@ -13,6 +13,12 @@ import { TransactionTable } from './Transactions'
 export default function Dashboard({ user, timezone, initialMonth }: { user: User; timezone: string; initialMonth?: string }) {
   const [month, setMonth] = useState(() => initialMonth ?? currentAppDate(timezone).slice(0, 7))
   const resource = useResource<Overview>(`/overview?month=${month}`)
+  const insights = useResource<Array<{ id: string; message: string; path: string }>>(`/insights?month=${month}`)
+  useEffect(() => {
+    function refresh() { resource.refresh(); insights.refresh() }
+    window.addEventListener('pfa:financial-change', refresh)
+    return () => window.removeEventListener('pfa:financial-change', refresh)
+  }, [resource.refresh, insights.refresh])
   const label = monthLabel(month)
   const overview = resource.data
   const summary = overview?.summary
@@ -30,6 +36,9 @@ export default function Dashboard({ user, timezone, initialMonth }: { user: User
       <article className="metric-card"><span>Transactions</span><strong>{summary.transaction_count}</strong></article>
     </section>}
     {overview && summary && <>
+      {insights.data && insights.data.length > 0 && <Card title="Financial insights">
+        <ul className="plain-list">{insights.data.map((insight) => <li key={insight.id}><Link className="text-button" to={insight.path}>{insight.message}</Link></li>)}</ul>
+      </Card>}
       <div className="chart-grid">
         <Card title="Income versus expenses"><ComparisonChart rows={overview.trend} /></Card>
         <Card title="Spending breakdown"><CategoryChart totals={summary.category_totals} /></Card>
