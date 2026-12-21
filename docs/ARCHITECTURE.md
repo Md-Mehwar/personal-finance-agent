@@ -67,3 +67,29 @@ The notification center materializes in-app events when it is read. Keys disting
 All V2 queries and mutations get the authenticated account from the server. Record IDs are checked within that account and unknown or differently owned resources return 404. Mutations use CSRF tokens and server-side validation. Sessions are HttpOnly and SameSite Strict. Password changes require the current password, update the Argon2id hash, and revoke all other sessions. Sign-in serializes session issuance with password changes. Ordinary API write bodies and CSV files are separately bounded.
 
 The V1 AI provider continues to handle expense categorization and interpretation of spending questions. The server owns its account-scoped SQL query and answer formatting. Deterministic V2 calculations do not call the provider.
+
+## V3 assistant architecture
+
+```mermaid
+flowchart LR
+    Browser[React financial assistant] -->|HTTPS, session and CSRF| API[FastAPI]
+    API --> Agent[Bounded tool orchestration]
+    Agent -->|Typed requests, reduced results| Gemini[Google Gemini]
+    Gemini -->|Requested calls| Agent
+    Agent --> Tools[Allowlisted financial tools]
+    Tools --> Services[Deterministic finance services]
+    Agent --> Memory[Conversations, run leases and quotas]
+    Agent --> Draft[Stored approval proposal]
+    Browser -->|Explicit decision| API
+    API --> Approval[Atomic approval executor]
+    Draft --> Approval
+    Approval --> Services
+    Services --> Database[(PostgreSQL)]
+    Memory --> Database
+    Draft --> Database
+    Services --> PDF[Authenticated PDF endpoint]
+```
+
+Revision `0006` adds `agent_conversations` with account ownership and a run lease, `agent_messages` with message text and bounded structured results, `agent_approvals` with a conversation/account foreign key and exact action snapshots, `agent_preferences` with consent and planning controls, and `agent_usage` with daily provider call and token counts. The V2 finance tables and their account ownership remain in place.
+
+A request can run sequential or grouped Gemini tool calls. Tool updates are visible in the browser. The model prepares proposals only. Approval execution runs under an outer database transaction with savepoints around the existing finance write handlers. Record fingerprints, a pending-to-executing compare-and-set and verified results protect retries and concurrent decisions. [V3 tool inventory, API and privacy design](V3_AGENT.md)

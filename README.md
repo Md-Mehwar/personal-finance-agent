@@ -1,6 +1,6 @@
 # Personal Finance Agent
 
-A private personal finance dashboard for tracking income, spending, budgets, savings goals, and recurring payments in Indian rupees. The overview and downloadable reports use the same deterministic backend calculations.
+A private personal finance dashboard for tracking income, spending, budgets, savings goals, and recurring payments in Indian rupees. The V3 financial assistant uses Gemini to select tools, answer contextual questions and prepare changes for approval. The dashboard, reports and assistant use deterministic backend calculations.
 
 ## Features
 
@@ -13,6 +13,7 @@ A private personal finance dashboard for tracking income, spending, budgets, sav
 - In-app budget, savings, and recurring notifications with account-level preferences.
 - CSV preview, import and filtered export, plus downloadable PDF statements.
 - Existing AI category suggestions and Ask My Spending. The mock provider remains the default.
+- Financial Assistant with persistent conversations, multi-step financial tools, approvals, forecasts, reports and account activity.
 
 React, TypeScript, Vite, Tailwind CSS, React Router, Lucide, and Recharts power the UI. FastAPI, Pydantic, SQLAlchemy, Psycopg, PostgreSQL, and Alembic power the API and data layer. ReportLab generates PDF reports. Pytest and Playwright verify the application.
 
@@ -41,6 +42,8 @@ CREATE DATABASE personal_finance OWNER finance;
 Set `DATABASE_URL` in `backend/.env` to the database you intend to use. The example uses PostgreSQL over loopback with a placeholder password. URL-encode special characters in the password. For SQLite development use `DATABASE_URL=sqlite:///./finance.db`.
 
 For a **V1 upgrade**, keep the existing `DATABASE_URL`, back up that database, and apply `alembic upgrade head`. The three V2 migrations extend the existing V1 schema. They preserve accounts, sessions, and expenses. Apply the migrations before starting the V2 API.
+
+For a **V2.1 upgrade**, keep the existing `DATABASE_URL` and apply `alembic upgrade head`. Revision `0006` adds the assistant tables. Test with a disposable database before updating a deployed database.
 
 Start the backend and frontend in separate terminals from the repository root:
 
@@ -85,6 +88,8 @@ Google lists Gemini 3.5 Flash-Lite as a stable model with structured outputs, fu
 
 Gemini receives the description selected for categorization or the spending question and any clarification. Category suggestions use a validated JSON schema. Ask My Spending accepts one validated request for a monthly expense summary or clarification. The server resolves the account, retrieves the records, calculates totals, and formats the reply locally. It sends Gemini no stored transactions, account or session IDs, spending totals, or tool results. Avoid including identifying information in prompts.
 
+The V3 **Financial Assistant** uses a separate conversation endpoint. Enable it in **AI settings** after reviewing the privacy notice. It sends Gemini selected structured results, usually aggregates, so the model can choose the next tool. All model-initiated changes are saved as proposals and need approval in the interface. `AI_ENABLED=false` disables AI. Configure the agent's daily quotas and execution limits through the variables listed in `.env.example`. [V3 workflow, tools and privacy](docs/V3_AGENT.md)
+
 For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL` to a model with Structured Outputs and Responses API function calling. Keep both providers’ keys in backend configuration. The regression suite uses mock or intercepted API responses and needs no provider credentials. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
 
 ### V2 API at a glance
@@ -121,13 +126,17 @@ npm run e2e
 npm run build
 ```
 
-Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. Playwright runs Uvicorn and Vite on ports 8011 and 4179 and uses temporary SQLite by default. Set `PFA_E2E_DATABASE_URL` to use a separate PostgreSQL test database. For screenshot capture also set `PFA_CAPTURE_V2_SCREENSHOTS=1`.
+Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. Playwright runs Uvicorn and Vite on ports 8011 and 4179 and uses temporary SQLite by default. Set `PFA_E2E_DATABASE_URL` to use a separate PostgreSQL test database. Set `PFA_CAPTURE_AGENT_SCREENSHOTS=1` to capture V3 screenshots or `PFA_CAPTURE_V2_SCREENSHOTS=1` to capture V2 screenshots.
+
+Live Gemini checks are opt-in and use a disposable synthetic ledger. With the Gemini key already configured locally, run `cd backend && PFA_LIVE_GEMINI=1 .venv/bin/python -m tests.live_agent_smoke`. Use `--scenario analysis`, `--scenario approval`, or `--scenario planning` for an individual workflow. These commands consume the configured project's API quota.
 
 ## Scope and documentation
 
-Recurring transactions require explicit confirmation. Notifications are in-app and are generated when the notification center refreshes. Rate limiting is process-local. Theme preference is browser-local. The assistant remains scoped to the V1 expense questions. CSV and PDF transfers are user-initiated, and the app uses one currency.
+Recurring transactions require explicit confirmation. Notifications are in-app and generated on refresh. Authentication burst limits are process-local and daily AI limits are stored in the database. Theme preferences are browser-local. CSV and PDF transfers are user-initiated and the app uses one currency.
 
 - [Architecture and schema](docs/ARCHITECTURE.md)
+- [V3 agent guide, API and deployment preparation](docs/V3_AGENT.md)
+- [Interview preparation](docs/INTERVIEW_PREP.md)
 - [QA matrix and verification results](docs/TEST_CASE_MATRIX.md)
 - [Bug log](docs/BUG_LOG.md)
 - [Screenshot walkthrough](docs/WALKTHROUGH.md)

@@ -52,3 +52,12 @@
 | CSV template could not stream | Downloading the template passed string dates to an encoder that calls `isoformat()`. Streaming raised an attribute error. | The fixture rows now pass date objects. The template and exported ledger rows use the same encoder, and the template test passed. |
 | Selected-month CSV export returned 422 | FastAPI handled the strict filter model separately from the month parameter, so the filter rejected the supplied month. | Moved the month parameter into the export query schema. Tests verified selected-month and type filters and CSV content in Swagger. |
 | Reports pulled chart dependencies into the startup bundle | The production build reported an 807 kB entry chunk and an ineffective dynamic import after Reports imported its period picker from Analytics. | Moved the picker to a shared component. Vite split the charts again and the production build completed without that warning. |
+
+## V3 issues found during verification
+
+| Reproduction | Root cause | Fix and verification |
+| --- | --- | --- |
+| Live Gemini rejected the original action declaration with `INVALID_ARGUMENT`. | A nested discriminated union with numeric, regular-expression and array constraints exceeded Gemini's grammar complexity limit. | Send a compact wire schema, and validate it against the full typed union in the backend. Live analysis and approval requests reached the tools afterward. |
+| A partial expense update showed the right preview but failed during execution. | The existing expense input expects an ISO date string, and the executor supplied a Python date. | Serialize the resolved payload using Pydantic JSON mode before revalidation. A regression verifies the changed amount and untouched fields. |
+| A formerly passing Playwright registration hit HTTP 429 when all browser scenarios shared one server. | New synthetic registrations and the legacy suite used the same loopback IP. | Seed dedicated, disposable login fixtures for the agent tests and retain the existing live-registration tests and production rate limit. The complete browser suite passed on SQLite after this fix. |
+| Gemini intermittently returned HTTP 503 during synthetic runs. | The upstream service reported it was unavailable. | Retry only transient errors with a short bounded backoff. Track failed runs when the provider still cannot complete the request. A later live run completed the combined workflow after a transient 503. |

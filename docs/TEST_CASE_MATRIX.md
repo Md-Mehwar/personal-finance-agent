@@ -33,3 +33,35 @@ All test accounts, transactions, and reports used synthetic fixtures. PostgreSQL
 Run Pytest from `backend/` using `.venv/bin/pytest`. To run the same tests on dedicated PostgreSQL, point `PFA_TEST_POSTGRES_URL` at the test database first. The concurrency case intentionally skips on SQLite.
 
 Run Playwright from `frontend/` using `npm run e2e`. Its three cases cover the existing end-to-end expense flow, the mobile layout, and the full V2 workflow. Use `PLAYWRIGHT_CHANNEL=chrome` for installed Chrome and `PFA_E2E_DATABASE_URL` for the dedicated PostgreSQL run. Run `npm run build` for the production build.
+
+## V3 financial assistant
+
+| Area | Exercised behavior |
+| --- | --- |
+| Mock tool orchestration | Sequential execution, disallowed tools, malformed arguments, repeated-call detection, bounded iterations and quota enforcement |
+| Gemini SDK interception | Tool selection from prior results, preservation of function-call signatures, rejection of malformed responses, timeouts with bounded retry, rejected credentials and quota failure |
+| Privacy and isolation | Opt-in before Gemini use, CSRF on writes, account-scoped conversations and decisions, record aliases and omission of retrieved private descriptions |
+| Approvals | Exact two-expense proposal, rejection with no records, expiration, explicit deletion confirmation, stale target detection, partial edits, rollback after a later action fails, and idempotent replay |
+| Concurrent approval | A PostgreSQL-only test submits two approvals and verifies one result and one expense |
+| Analytics | Deterministic forecast values, savings capacity and one-time income assumptions, and authenticated PDF output |
+| Conversation lifecycle | Save, contextual follow-up, rename, delete, cancel before acquisition, and visible activity |
+| Browser | Create and reopen conversations, inspect actual tool activity, reject or approve, verify updated dashboard, download reports, recover from errors, cancel a request and use desktop, mobile and light and dark themes |
+| Migration | Seed V1 and V2.1 databases, upgrade to `0006`, verify existing rows and run `alembic check`. The isolated PostgreSQL and SQLite runs exercise the same migrations. |
+
+### Live Gemini
+
+Live verification used disposable SQLite and synthetic accounts. The initial declaration was rejected because its structured-output grammar was too complex. The narrower wire declaration enabled successful live checks while Pydantic retained full action validation. Across the synthetic runs Gemini selected multiple tools for spending review, resolved a follow-up from conversation context, prepared a two-expense proposal, and left the ledger intact after rejection. An approved batch saved exactly two expenses and a replay returned the same result. A savings plan used calculated historical data. The combined salary and budget workflow selected the trend and planning tools, produced a batch and verified the resulting income and budget. Transient provider unavailability occurred and a bounded retry recovered in the final combined workflow.
+
+### Regression totals
+
+| Check | Result |
+| --- | --- |
+| V2.1 baseline, SQLite | 87 passed and one PostgreSQL-only test skipped |
+| V3 Pytest, SQLite | 110 passed and two PostgreSQL-only tests skipped |
+| V3 Pytest, PostgreSQL | 112 passed |
+| Chrome test suite, SQLite | 6 passed |
+| Chrome test suite, PostgreSQL | 6 passed |
+| Frontend production build | Passed |
+| Alembic schema checks | Passed on SQLite and PostgreSQL after seeded upgrades |
+
+The browser suite uses separate synthetic login fixtures for the V3 screens so the legacy registration cases exercise the production rate limit. Run the [opt-in live script](../backend/tests/live_agent_smoke.py) separately from local regressions. Its three scenario groups can be run individually when Gemini is intermittently unavailable.

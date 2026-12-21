@@ -34,3 +34,15 @@ The menu button opens the separate navigation drawer. The theme control persists
 8. Use **Ask My Spending** for the existing expense assistant. With the mock provider, compare a monthly expense answer directly to the overview.
 
 Regenerate the four images from `frontend/` with `PFA_CAPTURE_V2_SCREENSHOTS=1 npm run e2e`. Use `PLAYWRIGHT_CHANNEL=chrome` for installed Chrome. The test server defaults to temporary SQLite and the mock AI provider.
+
+## V3 financial assistant
+
+The screenshots below use synthetic Playwright accounts and the mock planner. The desktop view shows a two-expense approval with actual tool activity. The mobile view shows an account history and a financial report workflow.
+
+![Financial Assistant on desktop with tool activity and two proposed expenses](screenshots/v3-assistant-desktop.png)
+
+![Financial Assistant on mobile with a conversation and report workflow](screenshots/v3-assistant-mobile.png)
+
+Open **Financial Assistant**, create a conversation, and ask “I spent ₹350 on lunch and ₹120 on transport. Add both and tell me my remaining budget.” The pending card shows the exact ledger changes. Reject to keep the ledger as it is. Approve to save and verify both expenses together. Open **Overview** to check the updated total. Try “Compare my last three months” or “Generate a financial report for the previous quarter” in another conversation.
+
+Regenerate these two images from `frontend/` using `PFA_CAPTURE_AGENT_SCREENSHOTS=1 PLAYWRIGHT_CHANNEL=chrome npm run e2e -- e2e/agent.spec.ts` with an isolated test database.
