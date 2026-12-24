@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ThemeSelect } from '../components/Theme'
-import { Card, PageHeader, Status, useAction } from '../components/UI'
+import { Card, Dialog, PageHeader, Status, useAction } from '../components/UI'
+import { PrivacyNotice } from '../components/PrivacyNotice'
 import { apiRequest } from '../services/api'
 import type { User } from '../types'
 import type { AccountSettings, Preferences } from '../types-finance'
@@ -10,6 +11,8 @@ export function Settings({ settings, onProfile, refresh, onLogout }: { settings:
   const preferences = useAction()
   const password = useAction()
   const logout = useAction()
+  const deletion = useAction()
+  const [deleting, setDeleting] = useState(false)
   const [notice, setNotice] = useState('')
   function updateProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -77,6 +80,31 @@ export function Settings({ settings, onProfile, refresh, onLogout }: { settings:
         </form>
       </Card>
       <Card title="Session"><p className="muted transfer-copy">End your current session on this browser.</p><button className="button button-soft" disabled={logout.busy} onClick={() => void logout.run(onLogout)}>Log out</button><Status error={logout.error} /></Card>
+      <Card title="Privacy and data use"><PrivacyNotice /></Card>
+      <Card title="Delete account">
+        <p className="muted transfer-copy">Permanently delete your account, financial records, conversations and sessions.</p>
+        <button className="button button-danger" onClick={() => setDeleting(true)}>Delete account</button>
+      </Card>
     </div>
+    {deleting && <Dialog title="Permanently delete your account?" onClose={() => { if (!deletion.busy) setDeleting(false) }}>
+      <form className="form-grid" onSubmit={event => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        void deletion.run(async () => {
+          await apiRequest('/settings/account', { method: 'DELETE', body: JSON.stringify({
+            password: fields.get('password'), confirm: fields.has('confirm'),
+          }) })
+          location.replace('/')
+        })
+      }}>
+        <label className="field-label field-wide">Current password<input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
+        <label className="check field-wide"><input type="checkbox" name="confirm" required />I understand that this deletes all my records and cannot be undone.</label>
+        <Status error={deletion.error} />
+        <div className="dialog-actions field-wide">
+          <button type="button" className="button button-soft" disabled={deletion.busy} onClick={() => setDeleting(false)}>Cancel</button>
+          <button className="button button-danger" disabled={deletion.busy}>Delete permanently</button>
+        </div>
+      </form>
+    </Dialog>}
   </>
 }

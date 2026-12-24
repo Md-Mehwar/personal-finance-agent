@@ -56,6 +56,14 @@ class Settings(BaseSettings):
         return self.app_env == "production"
 
     @property
+    def ai_configured(self) -> bool:
+        if self.ai_provider == "gemini":
+            return bool(self.gemini_api_key and self.gemini_api_key.get_secret_value().strip() and self.gemini_model.strip())
+        if self.ai_provider == "openai":
+            return bool(self.openai_api_key and self.openai_api_key.get_secret_value().strip() and self.openai_model)
+        return True
+
+    @property
     def allowed_hosts(self) -> list[str]:
         return [urlsplit(self.backend_url).hostname] if self.production else ["*"]
 
@@ -110,7 +118,7 @@ class Settings(BaseSettings):
         if self.agent_timeout_seconds > 50 or self.csv_max_bytes > 4_000_000:
             raise ValueError("The production proxy requires AGENT_TIMEOUT_SECONDS <= 50 and CSV_MAX_BYTES <= 4000000.")
         if self.ai_enabled:
-            if self.ai_provider != "gemini" or not self.gemini_api_key or not self.gemini_api_key.get_secret_value().strip():
+            if self.ai_provider != "gemini" or not self.ai_configured:
                 raise ValueError("Enabled production AI requires Gemini and GEMINI_API_KEY.")
             if self.gemini_model != "gemini-3.5-flash-lite":
                 raise ValueError("Only the reviewed Gemini model is enabled for this deployment.")

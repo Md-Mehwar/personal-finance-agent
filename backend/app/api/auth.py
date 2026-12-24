@@ -78,7 +78,7 @@ def csrf_token(request: Request, response: Response, db: Session = Depends(get_d
         if auth_session:
             auth_session.csrf_hash = hash_token(token)
             db.commit()
-    return CSRFRead(csrf_token=token, timezone=settings.app_timezone)
+    return CSRFRead(csrf_token=token, timezone=settings.app_timezone, portfolio_demo=settings.production)
 
 
 @router.post("/register", response_model=UserRead, status_code=201)
@@ -89,6 +89,10 @@ def register(
     _csrf: str = Depends(require_csrf),
     db: Session = Depends(get_db),
 ) -> User:
+    if get_settings().production and not payload.demo_confirmed:
+        raise HTTPException(422, detail={
+            "code": "confirmation_required", "message": "Confirm that you are an adult using sample data only.",
+        })
     check_auth(db, request, "register", payload.email)
     if db.scalar(select(User.id).where(User.email == payload.email)):
         raise HTTPException(status_code=409, detail={"code": "email_exists", "message": "An account with this email already exists."})
@@ -141,9 +145,14 @@ def logout(
         if session:
             db.delete(session)
             db.commit()
-    response.delete_cookie(settings.session_cookie_name, path="/", secure=settings.cookie_secure, httponly=True, samesite="strict")
-    response.delete_cookie(settings.csrf_cookie_name, path="/", secure=settings.cookie_secure, httponly=True, samesite="strict")
+    clear_cookies(response)
     return {"message": "Signed out."}
+
+
+def clear_cookies(response: Response) -> None:
+    settings = get_settings()
+    for name in (settings.session_cookie_name, settings.csrf_cookie_name):
+        response.delete_cookie(name, path="/", secure=settings.cookie_secure, httponly=True, samesite="strict")
 
 
 @router.get("/me", response_model=UserRead)

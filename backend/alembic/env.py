@@ -6,7 +6,7 @@ from sqlalchemy import engine_from_config, pool, text
 from app.core.config import get_settings
 from app.core.database import Base
 from app.models import AuthSession, Expense, User  # noqa: F401
-from app.models.account_tools import AuthLimit, ImportBatch, Notification, UserPreference  # noqa: F401
+from app.models.account_tools import AuthLimit, ImportBatch, Notification, SampleLedger, UserPreference  # noqa: F401
 from app.models.agent import AgentPreference, AgentSlot, AgentUsage, Approval, Conversation, Message  # noqa: F401
 from app.models.ledger import Budget, Income  # noqa: F401
 from app.models.planning import Contribution, RecurringOccurrence, RecurringSchedule, SavingsGoal  # noqa: F401

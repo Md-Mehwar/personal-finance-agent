@@ -44,6 +44,8 @@ def recent_context(db: Session, conversation_id: str, settings: Settings) -> dic
 def require_ai(db: Session, user_id: str, settings: Settings) -> dict:
     if not settings.ai_enabled:
         reject(503, "ai_disabled", "AI features are disabled. You can still manage your finances manually.")
+    if not settings.ai_configured:
+        reject(503, "ai_unavailable", "AI is unavailable. You can still manage your finances manually.")
     prefs = preferences(db, user_id, settings)
     if not prefs["enabled"]:
         reject(403, "agent_disabled", "Enable AI in Financial Assistant settings before using this feature.")

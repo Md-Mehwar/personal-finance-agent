@@ -30,11 +30,15 @@ function FinanceApp() {
   const [user, setUser] = useState<User | null>(null)
   const [timezone, setTimezone] = useState('Asia/Kolkata')
   const [loading, setLoading] = useState(true)
+  const [demo, setDemo] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
-    bootstrapCsrf().then((zone) => { if (active) setTimezone(zone); return getMe() })
+    bootstrapCsrf().then(({ timezone, portfolio_demo }) => {
+      if (active) { setTimezone(timezone); setDemo(portfolio_demo) }
+      return getMe()
+    })
       .then((account) => { if (active) setUser(account) })
       .catch((failure: unknown) => { if (active && !(failure instanceof ApiError && failure.status === 401)) setError('Could not load your account. Reload to retry.') })
       .finally(() => { if (active) setLoading(false) })
@@ -51,8 +55,11 @@ function FinanceApp() {
     navigate('/', { replace: true })
   }
 
-  if (loading || error) return <main className="boot-screen"><Status loading={loading} error={error} /></main>
-  if (!user) return <AuthPage onAuthenticated={setUser} />
+  if (loading || error) return <main className="boot-screen">
+    {loading ? <p role="status">Connecting to the finance service. A cold start can take about a minute.</p>
+      : <div><Status error={error} /><button className="button button-primary" onClick={() => location.reload()}>Retry</button></div>}
+  </main>
+  if (!user) return <AuthPage demo={demo} onAuthenticated={setUser} />
   return <PrivateWorkspace key={user.id} user={user} timezone={timezone} onProfile={setUser} onLogout={signOut} />
 }
 
@@ -65,7 +72,7 @@ function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
   const initialMonth = now.toISOString().slice(0, 7)
   return <Layout user={user} onLogout={onLogout}>
     <Suspense fallback={<Status loading />}><Routes>
-      <Route index element={preferences.loading ? <Status loading /> : <Dashboard key={initialMonth} user={user} timezone={timezone} initialMonth={initialMonth} />} />
+      <Route index element={preferences.loading ? <Status loading /> : <Dashboard key={initialMonth} user={user} timezone={timezone} initialMonth={initialMonth} sampleAvailable={preferences.data?.sample_available} onSample={preferences.refresh} />} />
       <Route path="transactions" element={<Transactions timezone={timezone} />} />
       <Route path="income" element={<Transactions key="income" timezone={timezone} incomeOnly />} />
       <Route path="budgets" element={<Budgets timezone={timezone} />} />

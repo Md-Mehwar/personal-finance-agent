@@ -4,14 +4,14 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core.config import get_settings
-from app.core.database import Base, get_db
+from app.core.database import Base, enable_sqlite_foreign_keys, get_db
 from app.main import app
 from app.services.rate_limit import limiter
 
@@ -50,6 +50,7 @@ def client() -> Generator[TestClient, None, None]:
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
         )
+        event.listen(engine, "connect", enable_sqlite_foreign_keys)
     TestSession = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     def override_db():
         db = TestSession()

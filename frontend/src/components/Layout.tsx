@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeftRight, CalendarClock, ChartNoAxesCombined, CircleDollarSign, FileBarChart, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Target, Wallet, X } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ThemeSelect } from './Theme'
 import { Notifications } from './Notifications'
 import { Dialog } from './UI'
@@ -27,6 +27,12 @@ export function Brand() {
 }
 
 export function Layout({ user, onLogout, children }: { user: User; onLogout: () => Promise<void>; children: ReactNode }) {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const title = nav.find(item => item.path === pathname)?.title
+    document.title = title ? title + ' · Personal Finance Agent' : 'Personal Finance Agent'
+    return () => { document.title = 'Personal Finance Agent' }
+  }, [pathname])
   const [collapsed, collapse] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [signingOut, setSigningOut] = useState(false)

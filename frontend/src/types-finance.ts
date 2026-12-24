@@ -20,6 +20,6 @@ export type Overview = { month: string; summary: Summary; comparison: Comparison
 export type Analytics = { summary: Summary; comparison: Comparison; trend: MonthTotal[]; largest_transactions: Transaction[]; insights: string[] }
 
 export type Preferences = { dashboard_period: 'current' | 'previous'; budget_notifications: boolean; recurring_notifications: boolean; goal_notifications: boolean }
-export type AccountSettings = { profile: import('./types').User; currency: 'INR'; timezone: string; preferences: Preferences }
+export type AccountSettings = { profile: import('./types').User; currency: 'INR'; timezone: string; preferences: Preferences; sample_available: boolean }
 export type Notices = { unread: number; items: Array<{ id: string; message: string; destination: string; created_at: string; read_at: string | null }> }
 export type CsvPreview = { batch_id: string | null; ready_count: number; invalid_count: number; duplicate_count: number; rows: Array<{ line: number; transaction: Transaction | null; issue: string | null; duplicate: boolean }> }

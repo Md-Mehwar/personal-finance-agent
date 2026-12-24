@@ -1,15 +1,18 @@
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import delete, update
 
+from app.api.auth import clear_cookies
 from app.api.finance_deps import Account, CSRF, Store, reject, today
 from app.core.config import get_settings
 from app.core.security import hash_password, hash_token, utc_now, verify_password
 from app.models.account_tools import Notification, UserPreference
+from app.models.agent import AgentUsage
 from app.models.session import AuthSession
 from app.models.user import User
-from app.schemas.account_tools import AccountSettings, NotificationList, PasswordInput, Preferences, ProfileInput
+from app.schemas.account_tools import AccountSettings, DeleteAccount, NotificationList, PasswordInput, Preferences, ProfileInput, SampleInput
 from app.schemas.auth import UserRead
 from app.services.notifications import materialize_notifications, preferences_for
+from app.services import sample
 from app.services.rate_limit import limiter
 from app.services.records import insert_for, owned
 
@@ -19,7 +22,28 @@ router = APIRouter(tags=["settings and notifications"])
 @router.get("/settings", response_model=AccountSettings)
 def settings(user: Account, db: Store):
     return AccountSettings(profile=UserRead.model_validate(user), preferences=preferences_for(db, user.id),
-                           timezone=get_settings().app_timezone)
+                           timezone=get_settings().app_timezone, sample_available=sample.available(db, user.id))
+
+
+@router.post("/settings/sample", status_code=204)
+def load_sample(payload: SampleInput, user: Account, db: Store, _csrf: CSRF):
+    sample.populate(db, user.id, today())
+    return Response(status_code=204)
+
+
+@router.delete("/settings/account", status_code=204)
+def delete_account(payload: DeleteAccount, user: Account, db: Store, _csrf: CSRF):
+    limiter.check(f"password:{user.id}", 5, 60)
+    if not verify_password(payload.password, user.password_hash):
+        reject(403, "incorrect_password", "The current password is incorrect.")
+    result = db.execute(delete(User).where(User.id == user.id, User.password_hash == user.password_hash))
+    if result.rowcount != 1:
+        reject(409, "password_changed", "The password changed. Sign in again.")
+    db.execute(delete(AgentUsage).where(AgentUsage.scope == "user:" + user.id))
+    db.commit()
+    response = Response(status_code=204)
+    clear_cookies(response)
+    return response
 
 
 @router.patch("/settings/profile", response_model=UserRead)

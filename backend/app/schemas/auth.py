@@ -7,6 +7,7 @@ class RegisterRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
+    demo_confirmed: bool = Field(default=False, strict=True)
 
     model_config = ConfigDict(extra="forbid")
 
@@ -47,4 +48,5 @@ class UserRead(BaseModel):
 
 class CSRFRead(BaseModel):
     csrf_token: str
+    portfolio_demo: bool
     timezone: str

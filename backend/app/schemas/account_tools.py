@@ -19,10 +19,21 @@ class AccountSettings(Read):
     preferences: Preferences
     currency: Literal["INR"] = "INR"
     timezone: str
+    sample_available: bool
 
 
 class ProfileInput(Input):
     name: Annotated[str, Field(min_length=1, max_length=100), AfterValidator(clean_text)]
+
+
+class DeleteAccount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=128)
+    confirm: Literal[True]
+
+
+class SampleInput(Input):
+    confirm: Literal[True]
 
 
 class PasswordInput(BaseModel):

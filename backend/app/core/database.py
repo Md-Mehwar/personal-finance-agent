@@ -10,6 +10,12 @@ class Base(DeclarativeBase):
     pass
 
 
+def enable_sqlite_foreign_keys(connection, _record) -> None:
+    cursor = connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 def _make_engine(url: str):
     kwargs: dict[str, object] = {"pool_pre_ping": True, "hide_parameters": True}
     if url.startswith("sqlite"):
@@ -19,11 +25,7 @@ def _make_engine(url: str):
                       connect_args={"connect_timeout": 8, "prepare_threshold": None})
     database_engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
-        @event.listens_for(database_engine, "connect")
-        def _enable_sqlite_foreign_keys(connection, _record) -> None:
-            cursor = connection.cursor()
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.close()
+        event.listen(database_engine, "connect", enable_sqlite_foreign_keys)
     return database_engine
 
 

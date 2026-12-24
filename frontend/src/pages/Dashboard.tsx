@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BudgetChart, CategoryChart, ComparisonChart, DailyChart, SavingsChart } from '../components/Charts'
 import { ExpenseForm } from '../components/ExpenseForm'
-import { Card, MonthSelect, PageHeader, Status } from '../components/UI'
+import { Card, Dialog, MonthSelect, PageHeader, Status, useAction } from '../components/UI'
+import { apiRequest } from '../services/api'
 import { useResource } from '../services/resource'
 import type { Overview } from '../types-finance'
 import type { User } from '../types'
@@ -10,7 +11,11 @@ import { currentAppDate, dateLabel, formatMoney, monthLabel } from '../utils'
 import { budgetLabels } from './Budgets'
 import { TransactionTable } from './Transactions'
 
-export default function Dashboard({ user, timezone, initialMonth }: { user: User; timezone: string; initialMonth?: string }) {
+export default function Dashboard({ user, timezone, initialMonth, sampleAvailable, onSample }: {
+  user: User; timezone: string; initialMonth?: string; sampleAvailable?: boolean; onSample: () => void
+}) {
+  const [showSample, setShowSample] = useState(false)
+  const sample = useAction()
   const [month, setMonth] = useState(() => initialMonth ?? currentAppDate(timezone).slice(0, 7))
   const resource = useResource<Overview>(`/overview?month=${month}`)
   const insights = useResource<Array<{ id: string; message: string; path: string }>>(`/insights?month=${month}`)
@@ -26,6 +31,22 @@ export default function Dashboard({ user, timezone, initialMonth }: { user: User
   const warnings = overview?.budgets.filter((item) => item.status !== 'normal') ?? []
   return <>
     <PageHeader title={`Good to see you, ${user.name.split(' ')[0]}.`} detail={`Your financial overview for ${label}.`} actions={<MonthSelect value={month} onChange={setMonth} />} />
+    {sampleAvailable && summary?.transaction_count === 0 && <Card title="Explore with sample data" action={<button className="button button-soft" onClick={() => setShowSample(true)}>Load sample data</button>}>
+      <p className="muted">Try a fictional salary, three expenses, a budget and a savings goal in your own account.</p>
+    </Card>}
+    {showSample && <Dialog title="Add sample data?" onClose={() => { if (!sample.busy) setShowSample(false) }}>
+      <p>This adds six sample records to your empty account once. You can edit or delete them individually.</p>
+      <Status error={sample.error} />
+      <div className="dialog-actions">
+        <button className="button button-soft" disabled={sample.busy} onClick={() => setShowSample(false)}>Cancel</button>
+        <button className="button button-primary" disabled={sample.busy} onClick={() => void sample.run(async () => {
+          await apiRequest('/settings/sample', { method: 'POST', body: JSON.stringify({ confirm: true }) })
+          setMonth(currentAppDate(timezone).slice(0, 7))
+          setShowSample(false)
+          onSample()
+        })}>Add sample data</button>
+      </div>
+    </Dialog>}
     <Status error={resource.error} loading={resource.loading} />
     {overview && summary && <section className="summary-grid" aria-label={`${label} summary`}>
       <article className="metric-card"><span>Total income</span><strong className="income">{formatMoney(summary.income_paise)}</strong></article>

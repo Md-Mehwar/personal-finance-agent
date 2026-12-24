@@ -97,8 +97,10 @@ def test_production_auth_requires_proxy_origin_csrf_and_session(hosted):
         assert result.headers["x-request-id"]
         assert "access-control-allow-origin" not in result.headers
         token = result.json()["csrf_token"]
-        payload = {"name": "Demo", "email": "example@example.com", "password": "synthetic-password"}
+        payload = {"name": "Demo", "email": "example@example.com", "password": "synthetic-password", "demo_confirmed": True}
         assert api.post("/api/auth/register", json=payload).status_code == 403
+        assert api.post("/api/auth/register", json=payload | {"demo_confirmed": False},
+                        headers={"X-CSRF-Token": token}).status_code == 422
         response = api.post("/api/auth/register", json=payload, headers={"X-CSRF-Token": token})
         assert response.status_code == 201
         cookies = response.headers.get_list("set-cookie")
@@ -119,6 +121,7 @@ def test_registration_abuse_limits_survive_new_process(hosted):
         with hosted() as api:
             response = api.post("/api/auth/register", json={
                 "name": "Demo", "email": f"demo{number}@example.com", "password": "synthetic-password",
+                "demo_confirmed": True,
             }, headers={"X-CSRF-Token": csrf(api), "X-Forwarded-For": f"192.0.2.{number}"})
             assert response.status_code == (201 if number < 4 else 429)
 

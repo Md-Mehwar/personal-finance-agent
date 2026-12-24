@@ -1,0 +1,26 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+
+test('a visitor can review privacy, add a private sample ledger once and delete their account', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Privacy and data use').click()
+  await expect(page.getByText(/External AI requires your consent/)).toBeVisible()
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Full name').fill('Example Visitor')
+  await page.getByLabel('Email address').fill('visitor-' + randomUUID() + '@example.com')
+  await page.getByLabel('Password').fill('synthetic-browser-password')
+  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await page.getByRole('button', { name: 'Load sample data' }).click()
+  await page.getByRole('button', { name: 'Add sample data' }).click()
+  await expect(page.getByText('Sample groceries').first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Good to see you, Example.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Load sample data' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete account' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Permanently delete your account?' })
+  await dialog.getByLabel('Current password').fill('synthetic-browser-password')
+  await dialog.getByRole('checkbox').check()
+  await dialog.getByRole('button', { name: 'Delete permanently' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to your account' })).toBeVisible()
+})

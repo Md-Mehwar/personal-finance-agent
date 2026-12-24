@@ -13,14 +13,27 @@ export class ApiError extends Error {
 }
 
 let csrfToken = ''
-let csrfRequest: Promise<string> | undefined
+type Bootstrap = { timezone: string; portfolio_demo: boolean }
+let csrfRequest: Promise<Bootstrap> | undefined
 
-export function bootstrapCsrf(): Promise<string> {
-  csrfRequest ??= fetch('/api/auth/csrf', { credentials: 'same-origin' }).then(async (response) => {
+async function requestApi(path: string, init: RequestInit = {}) {
+  try {
+    return await fetch('/api' + path, {
+      ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      signal: init.signal ?? AbortSignal.timeout(95_000),
+    })
+  } catch (failure) {
+    if (init.signal?.aborted) throw failure
+    throw new ApiError('Could not reach the finance service. Check your connection and try again.', 503)
+  }
+}
+
+export function bootstrapCsrf(): Promise<Bootstrap> {
+  csrfRequest ??= requestApi('/auth/csrf').then(async (response) => {
     if (!response.ok) throw new ApiError('Could not connect to the finance service.', response.status)
-    const result = (await response.json()) as { csrf_token: string; timezone: string }
+    const result = (await response.json()) as Bootstrap & { csrf_token: string }
     csrfToken = result.csrf_token
-    return result.timezone
+    return { timezone: result.timezone, portfolio_demo: result.portfolio_demo }
   }).finally(() => { csrfRequest = undefined })
   return csrfRequest
 }
@@ -29,7 +42,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, retryC
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (init.method && init.method !== 'GET' && csrfToken) headers.set('X-CSRF-Token', csrfToken)
-  const response = await fetch(`/api${path}`, { ...init, headers, credentials: 'same-origin' })
+  const response = await requestApi(path, { ...init, headers })
   const result = response.status === 204 ? undefined : await response.json().catch(() => undefined)
   if (!response.ok) {
     const error = result?.error
@@ -39,6 +52,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, retryC
     }
     throw new ApiError(error?.message ?? 'Something went wrong. Please try again.', response.status, error?.code)
   }
+  if (response.status !== 204 && result === undefined) throw new ApiError('The finance service returned an unreadable response.', 503)
   const rotatedToken = response.headers.get('X-CSRF-Token')
   if (rotatedToken) csrfToken = rotatedToken
   if (init.method && init.method !== 'GET' && /^\/(expenses(?!\/suggest-category)|income|budgets|goals|recurring|settings|transactions\/import\/[^/]+\/confirm)(?:\/|$)/.test(path)) {
@@ -51,7 +65,7 @@ export function getMe(): Promise<User> {
   return apiRequest('/auth/me')
 }
 
-export function register(input: { name: string; email: string; password: string }): Promise<User> {
+export function register(input: { name: string; email: string; password: string; demo_confirmed: boolean }): Promise<User> {
   return apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(input) })
 }
 
@@ -91,7 +105,7 @@ export function askSpending(message: string, context?: string): Promise<ChatResp
 }
 
 export async function downloadFile(path: string, filename: string) {
-  const response = await fetch(`/api${path}`, { credentials: 'same-origin' })
+  const response = await requestApi(path)
   if (!response.ok) {
     const result = await response.json().catch(() => undefined)
     throw new ApiError(result?.error?.message ?? 'The download could not be prepared.', response.status)

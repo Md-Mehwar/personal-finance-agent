@@ -26,7 +26,7 @@ router = APIRouter(prefix="/agent", tags=["financial assistant"])
 def read_preferences(user: Account, db: Store):
     settings = get_settings()
     return memory.preferences(db, user.id, settings) | {
-        "available": settings.ai_enabled and settings.ai_provider in {"gemini", "mock"},
+        "available": settings.ai_enabled and settings.ai_configured and settings.ai_provider in {"gemini", "mock"},
         "external_provider": settings.ai_provider != "mock",
     }
 

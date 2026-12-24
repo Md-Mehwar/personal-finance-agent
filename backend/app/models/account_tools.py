@@ -8,6 +8,12 @@ from app.core.security import utc_now
 from app.models.ledger import OwnedRecord
 
 
+class SampleLedger(Base):
+    __tablename__ = "sample_ledgers"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
 class AuthLimit(Base):
     __tablename__ = "auth_limits"
 

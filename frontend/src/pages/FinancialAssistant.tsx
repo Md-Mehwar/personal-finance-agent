@@ -297,7 +297,8 @@ export default function FinancialAssistant() {
     try {
       await apiRequest('/agent/preferences', {
         method: 'PUT', body: JSON.stringify({
-          enabled: fields.get('enabled') === 'on', timezone: fields.get('timezone'), priority: fields.get('priority'),
+          enabled: fields.get('enabled') === 'on', external_consent: fields.has('external_consent'),
+          timezone: fields.get('timezone'), priority: fields.get('priority'),
         }),
       })
       preferences.refresh()
@@ -308,11 +309,11 @@ export default function FinancialAssistant() {
   }
 
   return <>
-    <PageHeader title="Financial assistant" detail="Analyse your finances and review proposed changes in one conversation." actions={<div className="agent-actions">
+    <PageHeader title="Financial assistant" detail="Review proposed changes before approval. Forecasts and recommendations are informational estimates." actions={<div className="agent-actions">
       <button className="button button-soft" onClick={() => { setError(''); activity.refresh(); setDialog('activity') }}><History size={17} />Activity</button>
       <button className="button button-soft" onClick={() => { setError(''); setDialog('settings') }}><Settings2 size={17} />AI settings</button>
     </div>} />
-    {prefs?.external_provider && <p className="agent-privacy">When enabled, Gemini processes your prompt and selected financial information. Keep identifying details out of prompts. <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Review Google’s free and paid data policies</a>.</p>}
+    {prefs?.external_provider && <p className="agent-privacy">External AI processes prompts, expense descriptions and selected financial results. Use only synthetic data. <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Review Google’s free and paid data policies</a>.</p>}
     {prefs && !enabled && <p className="agent-privacy">{prefs.available ? 'Enable the assistant in AI settings to send a message.' : 'The financial assistant is unavailable with the current server settings.'}</p>}
     <Status error={dialog ? undefined : error || preferences.error} />
     <div className="agent-workspace">
@@ -337,6 +338,10 @@ export default function FinancialAssistant() {
     {dialog === 'settings' && <Dialog title="Assistant settings" onClose={() => setDialog(undefined)}>
       {prefs && <form className="agent-settings" onSubmit={(event) => void savePreferences(event)}>
         <label className="agent-check"><input name="enabled" type="checkbox" defaultChecked={prefs.enabled} />Enable the financial assistant</label>
+        {prefs.external_provider && <>
+          <p className="muted">This setting covers the assistant, spending chat and category suggestions. Google may use free-tier prompts and results to improve its products. Use synthetic data only.</p>
+          <label className="agent-check"><input type="checkbox" name="external_consent" defaultChecked={prefs.enabled} />I consent to sending sample prompts and selected financial information to the configured AI provider.</label>
+        </>}
         <label className="field-label">Timezone<input name="timezone" defaultValue={prefs.timezone} required maxLength={64} /></label>
         <label className="field-label">Planning priority<select name="priority" defaultValue={prefs.priority}>
           <option value="balanced">Balanced</option><option value="reduce_spending">Reduce spending</option><option value="build_savings">Build savings</option>

@@ -139,6 +139,13 @@ progress.exceeded::-webkit-progress-value { background-color: var(--negative); }
 .auth-heading p, .story-note, .eyebrow, .field-hint, .chat-footnote { color: var(--muted); }
 .auth-form { display: grid; gap: 14px; }
 .auth-switch { margin-top: 15px; color: var(--muted); }
+.demo-notice { margin-bottom: 16px; padding: 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.privacy-notice { margin-top: 16px; font-size: .88rem; }
+.privacy-notice summary { cursor: pointer; color: var(--accent-text); }
+.privacy-copy { color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.privacy-copy p { margin: 10px 0; }
+.privacy-copy a, .story-note a { text-decoration: underline; color: var(--accent-text); }
+.boot-screen { padding: 24px; text-align: center; }
 .auth-switch button { color: var(--accent-text); text-decoration: underline; }
 .eyebrow { letter-spacing: .06em; font-size: .73rem; }
 .assistant-title-wrap, .assistant-response { display: flex; align-items: center; gap: 10px; }
