@@ -1,4 +1,6 @@
-# V2 architecture
+# Personal Finance Agent architecture
+
+## Ledger and dashboard
 
 ```mermaid
 flowchart LR
@@ -8,7 +10,7 @@ flowchart LR
     Auth --> Store[(PostgreSQL or SQLite)]
     Services --> Store
     Services --> PDF[ReportLab PDF output]
-    API --> AI[V1 mock or configured OpenAI provider]
+    API --> AI[Mock, Gemini or OpenAI for expense assistance]
     AI --> Services
     Alembic --> Store
 ```

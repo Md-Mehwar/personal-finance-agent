@@ -1,6 +1,43 @@
-# Personal Finance Agent
+# Personal Finance Agent V3
 
-A private personal finance dashboard for tracking income, spending, budgets, savings goals, and recurring payments in Indian rupees. The V3 financial assistant uses Gemini to select tools, answer contextual questions and prepare changes for approval. The dashboard, reports and assistant use deterministic backend calculations.
+Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The V3 Financial Assistant uses Gemini to select financial tools, answer follow-up questions and prepare changes for your approval.
+
+## Financial Assistant
+
+Ask “I spent ₹350 on lunch and ₹120 on transport. Add both and tell me my remaining budget.” The assistant checks your budget and drafts two expenses. Review the amounts, dates and categories before approving the batch. The backend verifies the changes and saves them in one transaction.
+
+- **Explore your finances** with transaction search, period comparisons, spending trends, budget usage, upcoming payments and unusual expense detection.
+- **Plan ahead** with savings targets, expense forecasts and suggested budget limits. Download a PDF report for the period you choose.
+- **Review activity** in persistent conversations. Follow tool calls, cancel a request, or approve or reject a proposal. Deletions require explicit confirmation.
+
+The screenshots use synthetic accounts and transactions.
+
+<img src="docs/screenshots/v3-assistant-desktop.png" alt="Desktop assistant showing budget usage and a two-expense approval" width="720">
+<img src="docs/screenshots/v3-assistant-mobile.png" alt="Mobile assistant showing a quarterly financial report" width="195">
+
+[Assistant guide and privacy controls](docs/V3_AGENT.md) · [Screenshot walkthrough](docs/WALKTHROUGH.md) · [Local setup](#local-setup)
+
+## Architecture
+
+React sends authenticated requests to FastAPI. The assistant limits tool calls and shares selected results with Gemini. Account-scoped services calculate financial figures in integer paise. The approval executor revalidates each proposed change against the current ledger before committing it.
+
+```mermaid
+flowchart LR
+    UI[React assistant] --> API[FastAPI]
+    API --> Agent[Tool orchestration]
+    Agent <-->|Tool requests and selected results| Gemini[Gemini]
+    Agent --> Tools[Account-scoped finance services]
+    Agent --> Proposals[Stored proposals]
+    UI -->|Approve or reject| API
+    API --> Approval[Approval executor]
+    Proposals --> Approval
+    Approval --> Tools
+    Tools --> DB[(PostgreSQL or SQLite)]
+    Agent -->|Conversations and quotas| DB
+    Proposals --> DB
+```
+
+[Architecture and database schema](docs/ARCHITECTURE.md)
 
 ## Features
 
@@ -13,7 +50,6 @@ A private personal finance dashboard for tracking income, spending, budgets, sav
 - In-app budget, savings, and recurring notifications with account-level preferences.
 - CSV preview, import and filtered export, plus downloadable PDF statements.
 - Existing AI category suggestions and Ask My Spending. The mock provider remains the default.
-- Financial Assistant with persistent conversations, multi-step financial tools, approvals, forecasts, reports and account activity.
 
 React, TypeScript, Vite, Tailwind CSS, React Router, Lucide, and Recharts power the UI. FastAPI, Pydantic, SQLAlchemy, Psycopg, PostgreSQL, and Alembic power the API and data layer. ReportLab generates PDF reports. Pytest and Playwright verify the application.
 
@@ -41,11 +77,9 @@ CREATE DATABASE personal_finance OWNER finance;
 
 Set `DATABASE_URL` in `backend/.env` to the database you intend to use. The example uses PostgreSQL over loopback with a placeholder password. URL-encode special characters in the password. For SQLite development use `DATABASE_URL=sqlite:///./finance.db`.
 
-For a **V1 upgrade**, keep the existing `DATABASE_URL`, back up that database, and apply `alembic upgrade head`. The three V2 migrations extend the existing V1 schema. They preserve accounts, sessions, and expenses. Apply the migrations before starting the V2 API.
+For an **upgrade from V1 or V2**, keep the existing `DATABASE_URL` and back up the database. Run `alembic upgrade head` from `backend/` before starting the V3 API. Alembic applies the missing revisions through `0006`, which adds conversations, messages, approvals, preferences and usage counters.
 
-For a **V2.1 upgrade**, keep the existing `DATABASE_URL` and apply `alembic upgrade head`. Revision `0006` adds the assistant tables. Test with a disposable database before updating a deployed database.
-
-Start the backend and frontend in separate terminals from the repository root:
+Start the backend and frontend in separate terminals from the repository root.
 
 ```bash
 cd backend
@@ -92,10 +126,11 @@ The V3 **Financial Assistant** uses a separate conversation endpoint. Enable it 
 
 For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL` to a model with Structured Outputs and Responses API function calling. Keep both providers’ keys in backend configuration. The regression suite uses mock or intercepted API responses and needs no provider credentials. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
 
-### V2 API at a glance
+### API at a glance
 
 | Area | Endpoints under `/api` |
 | --- | --- |
+| Financial Assistant | `GET/POST /agent/conversations` · `POST /agent/conversations/{id}/messages` · `POST /agent/approvals/{id}/decision` · `GET /agent/activity` · `GET/PUT /agent/preferences` |
 | Ledger | `GET /transactions` · `GET /income` · `POST /income` · `GET/PUT/DELETE /income/{id}` · `PUT/DELETE /expenses/{id}` |
 | Budgets and analysis | `GET/POST /budgets` · `PUT/DELETE /budgets/{id}` · `GET /overview` · `GET /analytics` |
 | Goals | `GET/POST /goals` · `PUT/DELETE /goals/{id}` · `GET/POST /goals/{id}/contributions` · `PUT/DELETE /goals/{id}/contributions/{id}` |
