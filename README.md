@@ -1,6 +1,8 @@
-# Personal Finance Agent V3
+# Personal Finance Agent
 
-Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The V3 Financial Assistant uses Gemini to select financial tools, answer follow-up questions and prepare changes for your approval.
+Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The Financial Assistant uses Gemini to select financial tools, answer follow-up questions and prepare changes for your approval.
+
+The [V4 deployment guide](docs/DEPLOYMENT.md) covers the free portfolio demo. In an empty account, choose **Load sample data** to try a fictional salary, three expenses, a budget and a savings goal. Use synthetic data only. Forecasts are informational estimates.
 
 ## Financial Assistant
 
@@ -23,7 +25,8 @@ React sends authenticated requests to FastAPI. The assistant limits tool calls a
 
 ```mermaid
 flowchart LR
-    UI[React assistant] --> API[FastAPI]
+    UI[React assistant] -->|Same-origin API| Proxy[Vercel function]
+    Proxy -->|HTTPS and shared proxy secret| API[FastAPI on Render]
     API --> Agent[Tool orchestration]
     Agent <-->|Tool requests and selected results| Gemini[Gemini]
     Agent --> Tools[Account-scoped finance services]
@@ -32,7 +35,7 @@ flowchart LR
     API --> Approval[Approval executor]
     Proposals --> Approval
     Approval --> Tools
-    Tools --> DB[(PostgreSQL or SQLite)]
+    Tools --> DB[(Neon PostgreSQL)]
     Agent -->|Conversations and quotas| DB
     Proposals --> DB
 ```
@@ -55,7 +58,7 @@ React, TypeScript, Vite, Tailwind CSS, React Router, Lucide, and Recharts power 
 
 ## Local setup
 
-Use Python 3.13, Node 20.19+ on the Node 20 line or Node 22.12+, and a local PostgreSQL installation. PostgreSQL 17 was used for verification. On macOS, PostgreSQL installer binaries may be under `/Library/PostgreSQL/17/bin`.
+Use Python 3.13, Node 24, and a local PostgreSQL installation. PostgreSQL 17 was used for verification. On macOS, PostgreSQL installer binaries may be under `/Library/PostgreSQL/17/bin`.
 
 Run these setup commands from the repository root.
 
@@ -77,7 +80,7 @@ CREATE DATABASE personal_finance OWNER finance;
 
 Set `DATABASE_URL` in `backend/.env` to the database you intend to use. The example uses PostgreSQL over loopback with a placeholder password. URL-encode special characters in the password. For SQLite development use `DATABASE_URL=sqlite:///./finance.db`.
 
-For an **upgrade from V1 or V2**, keep the existing `DATABASE_URL` and back up the database. Run `alembic upgrade head` from `backend/` before starting the V3 API. Alembic applies the missing revisions through `0006`, which adds conversations, messages, approvals, preferences and usage counters.
+For an **upgrade from an earlier release**, keep the existing `DATABASE_URL` and back up the database. Run `alembic upgrade head` from `backend/` before starting the API. Revisions `0007` and `0008` add external AI consent, execution leases, authentication limits and a one-time sample ledger marker. Existing accounts must opt in again before sending information to an external AI provider.
 
 Start the backend and frontend in separate terminals from the repository root.
 
@@ -92,7 +95,7 @@ cd frontend
 npm run dev
 ```
 
-Open the [application](http://127.0.0.1:5173/), [Swagger API reference](http://127.0.0.1:8000/docs), or [database-backed health endpoint](http://127.0.0.1:8000/api/health). If you deploy the production build, serve the SPA with an index fallback for its routes and route `/api` directly to FastAPI on the same origin. Use HTTPS with `APP_ENV=production` and `COOKIE_SECURE=true`.
+Open the [application](http://127.0.0.1:5173/), [Swagger API reference](http://127.0.0.1:8000/docs), or [database-backed health endpoint](http://127.0.0.1:8000/api/health). For production use the [Render, Neon and Vercel deployment guide](docs/DEPLOYMENT.md).
 
 ### Configuration and calculation rules
 
@@ -122,7 +125,7 @@ Google lists Gemini 3.5 Flash-Lite as a stable model with structured outputs, fu
 
 Gemini receives the description selected for categorization or the spending question and any clarification. Category suggestions use a validated JSON schema. Ask My Spending accepts one validated request for a monthly expense summary or clarification. The server resolves the account, retrieves the records, calculates totals, and formats the reply locally. It sends Gemini no stored transactions, account or session IDs, spending totals, or tool results. Avoid including identifying information in prompts.
 
-The V3 **Financial Assistant** uses a separate conversation endpoint. Enable it in **AI settings** after reviewing the privacy notice. It sends Gemini selected structured results, usually aggregates, so the model can choose the next tool. All model-initiated changes are saved as proposals and need approval in the interface. `AI_ENABLED=false` disables AI. Configure the agent's daily quotas and execution limits through the variables listed in `.env.example`. [V3 workflow, tools and privacy](docs/V3_AGENT.md)
+Enable external AI in **Financial Assistant → AI settings** after reviewing the privacy notice. The same consent controls category suggestions, spending chat and the assistant. It sends Gemini selected structured results, usually aggregates, so the model can choose the next tool. All model-initiated changes are saved as proposals and need approval in the interface. `AI_ENABLED=false` disables AI. Configure the agent's daily quotas and execution limits through the variables listed in `.env.example`. [V3 workflow, tools and privacy](docs/V3_AGENT.md)
 
 For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL` to a model with Structured Outputs and Responses API function calling. Keep both providers’ keys in backend configuration. The regression suite uses mock or intercepted API responses and needs no provider credentials. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart)
 
@@ -136,9 +139,9 @@ For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL` to a 
 | Goals | `GET/POST /goals` · `PUT/DELETE /goals/{id}` · `GET/POST /goals/{id}/contributions` · `PUT/DELETE /goals/{id}/contributions/{id}` |
 | Recurring | `GET/POST /recurring` · `PUT/DELETE /recurring/{id}` · `PATCH /recurring/{id}/status` · `POST /recurring/{id}/confirm` |
 | Transfers and reports | `GET /transactions/export` · `GET /transactions/import/template` · `POST /transactions/import/preview` · `POST /transactions/import/{id}/confirm` · `GET /reports/pdf` |
-| Account tools | `GET /settings` · `PATCH /settings/profile` · `PUT /settings/preferences` · `POST /settings/password` · `GET /notifications` · `POST /notifications/{id}/read` · `POST /notifications/read-all` |
+| Account tools | `POST /settings/sample` · `DELETE /settings/account` · `GET /settings` · `PATCH /settings/profile` · `PUT /settings/preferences` · `POST /settings/password` · `GET /notifications` · `POST /notifications/{id}/read` · `POST /notifications/read-all` |
 
-V1 authentication, expense creation and listing, monthly stats, AI category suggestion, and chat endpoints are still available. Swagger exposes the request and response schemas. Direct clients should retain cookies, obtain `X-CSRF-Token` from `GET /api/auth/csrf`, and use the rotated header after login or registration. Create operations for transactions, goals, contributions, and recurring schedules also require an `Idempotency-Key`.
+V1 authentication, expense creation and listing, monthly stats, AI category suggestion, and chat endpoints are still available. Local Swagger exposes the request and response schemas. Direct clients should retain cookies, obtain `X-CSRF-Token` from `GET /api/auth/csrf`, and use the rotated header after login or registration. Create operations for transactions, goals, contributions, and recurring schedules also require an `Idempotency-Key`.
 
 ## Verification
 
@@ -157,6 +160,7 @@ From the repository root run the following commands.
 ```bash
 cd frontend
 npx playwright install chromium
+node --test tests/proxy.test.mjs
 npm run e2e
 npm run build
 ```
@@ -167,10 +171,11 @@ Live Gemini checks are opt-in and use a disposable synthetic ledger. With the Ge
 
 ## Scope and documentation
 
-Recurring transactions require explicit confirmation. Notifications are in-app and generated on refresh. Authentication burst limits are process-local and daily AI limits are stored in the database. Theme preferences are browser-local. CSV and PDF transfers are user-initiated and the app uses one currency.
+Recurring transactions require explicit confirmation. Notifications are in-app and generated on refresh. Production registration and login limits, daily AI quotas and concurrent execution leases persist in PostgreSQL. The account owner can delete individual conversations or use **Settings → Delete account** with their password to remove the entire account. Theme preferences are browser-local. CSV and PDF transfers are user-initiated and the app uses one currency.
 
 - [Architecture and schema](docs/ARCHITECTURE.md)
-- [V3 agent guide, API and deployment preparation](docs/V3_AGENT.md)
+- [Financial assistant guide and API](docs/V3_AGENT.md)
+- [Deployment, security, free-tier limits and recovery](docs/DEPLOYMENT.md)
 - [Interview preparation](docs/INTERVIEW_PREP.md)
 - [QA matrix and verification results](docs/TEST_CASE_MATRIX.md)
 - [Bug log](docs/BUG_LOG.md)

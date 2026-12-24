@@ -4,7 +4,7 @@ V2.1 classified expenses and interpreted one monthly spending request. V3 retain
 
 ## Local setup
 
-Use the existing Python 3.13 virtual environment, Node, and PostgreSQL or SQLite setup in the [README](../README.md). Apply revision `0006` to the existing database with `cd backend && .venv/bin/alembic upgrade head`. Keep the current `DATABASE_URL`. The migration adds agent tables and keeps accounts, sessions and ledger records intact.
+Use the existing Python 3.13 virtual environment, Node, and PostgreSQL or SQLite setup in the [README](../README.md). Apply the latest migrations to the existing database with `cd backend && .venv/bin/alembic upgrade head`. Keep the current `DATABASE_URL`. The migrations add agent tables, external consent, execution leases, authentication limits and sample data tracking.
 
 Run these commands in separate terminals from the repository root.
 
@@ -18,7 +18,7 @@ cd frontend
 npm run dev
 ```
 
-For offline use choose `AI_PROVIDER=mock` in the ignored `backend/.env`. For Gemini set `AI_PROVIDER=gemini`, configure `GEMINI_MODEL` and the locally stored `GEMINI_API_KEY`, and restart FastAPI. In **Financial Assistant → AI settings**, enable the assistant after reading the privacy notice. `AI_ENABLED=false` disables AI across the server. Account settings can disable or reset the V3 assistant separately. The legacy OpenAI configuration is independent.
+For offline use choose `AI_PROVIDER=mock` in the ignored `backend/.env`. For Gemini set `AI_PROVIDER=gemini`, configure `GEMINI_MODEL` and the locally stored `GEMINI_API_KEY`, and restart FastAPI. In **Financial Assistant → AI settings**, enable the assistant after reading the privacy notice. `AI_ENABLED=false` disables AI across the server. Disabling external AI in the account also disables external category suggestions and spending chat. The local mock works offline.
 
 ## Tool inventory
 
@@ -84,16 +84,4 @@ Financial amounts remain integer paise. Historical averages include empty comple
 
 ## Deployment preparation
 
-The intended deployment is Vercel for the React build, Render for FastAPI and Alembic, and Neon for PostgreSQL. Configure Vercel to proxy `/api/:path*` to Render before the SPA index fallback. Use relative `/api` requests so cookies and CSRF remain same-origin in the browser. Verify that the proxy forwards `Set-Cookie`, `X-CSRF-Token` and all request methods, preserves `Cache-Control: no-store`, and sustains the configured agent timeout. Keep third-party origins outside the authenticated API's CORS policy. [Vercel rewrites](https://vercel.com/docs/rewrites)
-
-Use `APP_ENV=production` and `COOKIE_SECURE=true` on Render. Store the Neon Psycopg URL and Gemini key in the backend environment. Do not add either value to the Vercel build environment. Use a least-privilege PostgreSQL application role and the database provider's TLS connection settings. Apply `alembic upgrade head` as a release step before switching traffic. Use `/api/health` to check database connectivity. Keep proxy headers disabled unless the deployment can identify and trust the actual forwarding proxy. Verify client-IP rate limiting through the deployed route before scaling. [Render FastAPI deployment](https://render.com/docs/deploy-fastapi) · [Neon connection settings](https://neon.com/docs/connect/connect-from-any-app)
-
-No hosting accounts, billing changes, or deployments are part of this branch.
-
-Use `frontend` as the Vercel project root and `dist` as the build output. Build with `npm ci` followed by `npm run build`. Keep the proxy target in the deployment configuration for that environment. For a Render service rooted at `backend`, install from `requirements.txt` and use this start command.
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --no-proxy-headers
-```
-
-The Neon database URL should use the `postgresql+psycopg` dialect and a provider-recommended TLS configuration. The Vercel proxy and Render runtime still need an environment-specific smoke test before serving real accounts.
+For V4, follow the [deployment and recovery guide](DEPLOYMENT.md) for the Vercel function, Render startup migrations, Neon connection, consent and hosted verification.

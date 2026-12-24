@@ -94,4 +94,8 @@ flowchart LR
 
 Revision `0006` adds `agent_conversations` with account ownership and a run lease, `agent_messages` with message text and bounded structured results, `agent_approvals` with a conversation/account foreign key and exact action snapshots, `agent_preferences` with consent and planning controls, and `agent_usage` with daily provider call and token counts. The V2 finance tables and their account ownership remain in place.
 
+V4 adds the Vercel function and a fixed HTTPS backend origin. The proxy forwards only selected session, CSRF and request headers. Render authenticates the proxy separately from the user. Production browser writes require the exact frontend origin and the session-bound CSRF token. Sessions survive process restarts because PostgreSQL stores their hashes and expiry.
+
+Revision `0007` adds external consent, persistent authentication counters and time-limited AI execution leases. Revision `0008` adds the per-account sample ledger marker. Sample creation claims the marker and inserts records in one transaction. Account deletion checks the password and removes the account and its data through foreign-key cascades. [Production routing and recovery](DEPLOYMENT.md)
+
 A request can run sequential or grouped Gemini tool calls. Tool updates are visible in the browser. The model prepares proposals only. Approval execution runs under an outer database transaction with savepoints around the existing finance write handlers. Record fingerprints, a pending-to-executing compare-and-set and verified results protect retries and concurrent decisions. [V3 tool inventory, API and privacy design](V3_AGENT.md)
