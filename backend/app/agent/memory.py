@@ -1,20 +1,24 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
+from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.agent.privacy import redact
 from app.api.finance_deps import reject
 from app.core.config import Settings
 from app.core.security import utc_now
-from app.models.agent import AgentPreference, AgentUsage, Conversation, Message
+from app.models.agent import AgentPreference, AgentSlot, AgentUsage, Conversation, Message
 from app.services.records import insert_for
 
 
 def preferences(db: Session, user_id: str, settings: Settings) -> dict:
     row = db.get(AgentPreference, user_id)
     if row:
-        return {"enabled": row.enabled, "timezone": row.timezone, "priority": row.priority}
+        enabled = row.enabled and (settings.ai_provider == "mock" or row.external_consent)
+        return {"enabled": enabled, "timezone": row.timezone, "priority": row.priority}
     return {"enabled": settings.ai_provider == "mock", "timezone": settings.app_timezone, "priority": "balanced"}
 
 
@@ -37,7 +41,54 @@ def recent_context(db: Session, conversation_id: str, settings: Settings) -> dic
     }
 
 
+def require_ai(db: Session, user_id: str, settings: Settings) -> dict:
+    if not settings.ai_enabled:
+        reject(503, "ai_disabled", "AI features are disabled. You can still manage your finances manually.")
+    prefs = preferences(db, user_id, settings)
+    if not prefs["enabled"]:
+        reject(403, "agent_disabled", "Enable AI in Financial Assistant settings before using this feature.")
+    return prefs
+
+
+@contextmanager
+def execution(db: Session, settings: Settings) -> Iterator[None]:
+    """A crashed process releases its slot by expiry. A late worker cannot release a newer lease."""
+    lease = str(uuid4())
+    now = utc_now()
+    expires = now + timedelta(seconds=settings.agent_timeout_seconds + 15)
+    for slot in range(settings.agent_max_concurrent):
+        insert = insert_for(db, AgentSlot).values(slot=slot, lease=lease, expires_at=expires)
+        result = db.execute(insert.on_conflict_do_update(
+            index_elements=[AgentSlot.slot], set_={"lease": lease, "expires_at": expires},
+            where=AgentSlot.expires_at <= now,
+        ).returning(AgentSlot.slot))
+        if result.scalar_one_or_none() is not None:
+            db.commit()
+            break
+    else:
+        db.rollback()
+        reject(429, "agent_busy", "The assistant is busy. Please try again in a moment.")
+    try:
+        yield
+    finally:
+        db.rollback()
+        db.execute(delete(AgentSlot).where(AgentSlot.slot == slot, AgentSlot.lease == lease))
+        db.commit()
+
+
+@contextmanager
+def provider_request(db: Session, user_id: str, settings: Settings) -> Iterator[None]:
+    require_ai(db, user_id, settings)
+    if settings.ai_provider == "mock":
+        yield
+        return
+    with execution(db, settings):
+        reserve(db, user_id, settings)
+        yield
+
+
 def reserve(db: Session, user_id: str, settings: Settings) -> None:
+    require_ai(db, user_id, settings)
     day = utc_now().date()
     for scope, limit in (("global", settings.agent_global_daily_calls), ("user:" + user_id, settings.agent_user_daily_calls)):
         initial = insert_for(db, AgentUsage).values(scope=scope, day=day, calls=0, input_tokens=0, output_tokens=0)

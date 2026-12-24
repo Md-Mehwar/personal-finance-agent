@@ -8,6 +8,14 @@ from app.core.security import utc_now
 from app.models.ledger import OwnedRecord
 
 
+class AuthLimit(Base):
+    __tablename__ = "auth_limits"
+
+    bucket: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    attempts: Mapped[int] = mapped_column(Integer)
+
+
 class UserPreference(Base):
     __tablename__ = "user_preferences"
     __table_args__ = (CheckConstraint("dashboard_period IN ('current', 'previous')", name="ck_dashboard_period"),)

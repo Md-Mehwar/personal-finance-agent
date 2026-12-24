@@ -27,13 +27,17 @@ def read_preferences(user: Account, db: Store):
     settings = get_settings()
     return memory.preferences(db, user.id, settings) | {
         "available": settings.ai_enabled and settings.ai_provider in {"gemini", "mock"},
-        "external_provider": settings.ai_provider == "gemini",
+        "external_provider": settings.ai_provider != "mock",
     }
 
 
 @router.put("/preferences")
 def set_preferences(payload: PreferenceInput, user: Account, db: Store, _csrf: CSRF):
+    settings = get_settings()
+    if payload.enabled and settings.ai_provider != "mock" and not payload.external_consent:
+        reject(422, "consent_required", "Confirm the external AI data policy before enabling AI.")
     data = payload.model_dump()
+    data["external_consent"] = payload.enabled and payload.external_consent and settings.ai_provider != "mock"
     insert = insert_for(db, AgentPreference).values(user_id=user.id, **data)
     db.execute(insert.on_conflict_do_update(index_elements=[AgentPreference.user_id], set_=data))
     db.commit()
@@ -98,19 +102,16 @@ def delete_conversation(conversation_id: str, user: Account, db: Store, _csrf: C
 @router.post("/conversations/{conversation_id}/messages", response_model=TurnResult)
 def ask_agent(conversation_id: str, payload: MessageInput, user: Account, db: Store, _csrf: CSRF):
     settings = get_settings()
-    if not settings.ai_enabled:
-        reject(503, "ai_disabled", "AI features are disabled.")
-    prefs = memory.preferences(db, user.id, settings)
-    if not prefs["enabled"]:
-        reject(403, "agent_disabled", "Enable the financial assistant in its privacy settings first.")
+    prefs = memory.require_ai(db, user.id, settings)
     limiter.check(f"agent-chat:{user.id}", 12, 60)
     conversation = memory.owned_conversation(db, user.id, conversation_id)
     run_id = str(payload.run_id or uuid4())
-    memory.acquire(db, user.id, conversation.id, run_id, settings)
-    reference = datetime.now(ZoneInfo(prefs["timezone"])).date()
-    context = ToolContext(db, user.id, reference, settings, prefs["priority"])
-    message, approval = orchestrator.respond(context, conversation.id, run_id, payload.text)
-    return {"message": message, "approval": approvals.view(approval) if approval else None}
+    with memory.execution(db, settings):
+        memory.acquire(db, user.id, conversation.id, run_id, settings)
+        reference = datetime.now(ZoneInfo(prefs["timezone"])).date()
+        context = ToolContext(db, user.id, reference, settings, prefs["priority"])
+        message, approval = orchestrator.respond(context, conversation.id, run_id, payload.text)
+        return {"message": message, "approval": approvals.view(approval) if approval else None}
 
 
 @router.post("/conversations/{conversation_id}/cancel", status_code=204)

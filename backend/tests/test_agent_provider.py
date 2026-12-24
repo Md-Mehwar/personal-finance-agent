@@ -14,7 +14,7 @@ def prepare(client):
 
 
 def enable(client):
-    assert write(client, "/preferences", {"enabled": True, "timezone": "Asia/Kolkata", "priority": "balanced"}, "PUT").status_code == 200
+    assert write(client, "/preferences", {"enabled": True, "external_consent": True, "timezone": "Asia/Kolkata", "priority": "balanced"}, "PUT").status_code == 200
 
 
 def test_gemini_sdk_preserves_signature_and_tools_adapt_to_results(client, mock_gemini):

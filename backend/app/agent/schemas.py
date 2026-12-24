@@ -33,6 +33,7 @@ class ConversationInput(Input):
 
 class PreferenceInput(Input):
     enabled: bool
+    external_consent: bool = False
     timezone: Annotated[str, Field(max_length=64)]
     priority: TimePriority = "balanced"
 

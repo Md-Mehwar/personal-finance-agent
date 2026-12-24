@@ -50,6 +50,8 @@ def generate(settings: Settings, contents, config: types.GenerateContentConfig, 
     if not key or not model:
         raise AIUnavailable("Gemini is not configured. Set GEMINI_API_KEY and GEMINI_MODEL on the backend.")
 
+    if settings.production and settings.gemini_model == "gemini-3.5-flash-lite":
+        config = config.model_copy(update={"thinking_config": types.ThinkingConfig(thinking_level="minimal")})
     config = config.model_copy(update={
         "automatic_continuation": False,
         "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
@@ -79,7 +81,9 @@ def generate(settings: Settings, contents, config: types.GenerateContentConfig, 
 
 
 def _generate(settings: Settings, contents: str, config: types.GenerateContentConfig) -> types.Part:
-    response = generate(settings, contents, config.model_copy(update={"max_output_tokens": 1024}))
+    response = generate(settings, contents, config.model_copy(update={
+        "max_output_tokens": min(settings.agent_output_tokens, 1024),
+    }), timeout_ms=min(12_000, settings.agent_timeout_seconds * 1000))
     candidates = response.candidates or []
     if len(candidates) != 1 or candidates[0].finish_reason != types.FinishReason.STOP:
         raise InvalidAIResponse

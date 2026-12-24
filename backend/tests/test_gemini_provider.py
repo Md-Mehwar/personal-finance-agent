@@ -187,6 +187,12 @@ def test_gemini_rejects_blocked_response_and_missing_key(mock_gemini):
     assert len(calls) == 1
 
 
+def opt_in(client):
+    response = client.put("/api/agent/preferences", headers={"X-CSRF-Token": csrf(client)},
+                          json={"enabled": True, "external_consent": True, "timezone": "Asia/Kolkata"})
+    assert response.status_code == 200
+
+
 def test_gemini_api_routes_keep_accounts_and_amounts_local(client, mock_gemini):
     def respond(_request, body):
         if "tools" not in body:
@@ -212,6 +218,13 @@ def test_gemini_api_routes_keep_accounts_and_amounts_local(client, mock_gemini):
         add_expense(other, description="Other account expense", date="2024-11-10", amount="850")
     assert client.post("/api/chat", json={"message": "How much did I spend in November 2024?"}).status_code == 403
     assert not calls
+    assert ask(client, "How much did I spend in November 2024?").status_code == 403
+    assert client.post("/api/expenses/suggest-category", headers={"X-CSRF-Token": csrf(client)},
+                       json={"description": "Synthetic supermarket purchase"}).status_code == 403
+    assert not calls
+    assert client.put("/api/agent/preferences", headers={"X-CSRF-Token": csrf(client)},
+                      json={"enabled": True, "timezone": "Asia/Kolkata"}).status_code == 422
+    opt_in(client)
 
     category = client.post("/api/expenses/suggest-category", headers={"X-CSRF-Token": csrf(client)},
                            json={"description": "Synthetic supermarket purchase"})
@@ -220,11 +233,15 @@ def test_gemini_api_routes_keep_accounts_and_amounts_local(client, mock_gemini):
     assert answer.status_code == 200 and "₹42.50" in answer.json()["answer"]
     assert "850" not in answer.json()["answer"]
     assert len(calls) == 2
+    assert client.delete("/api/agent/preferences", headers={"X-CSRF-Token": csrf(client)}).status_code == 200
+    assert ask(client, "How much did I spend in November 2024?").status_code == 403
+    assert len(calls) == 2
 
 
 def test_gemini_api_returns_safe_errors(client, mock_gemini):
     mock_gemini(lambda *_: httpx2.Response(429, json={"error": {"message": _KEY_FIXTURE}}))
     register(client, "gemini-failed@example.com")
+    opt_in(client)
     failed = ask(client, "How much did I spend in November 2024?")
     assert failed.status_code == 429
     assert "rate limited" in failed.json()["error"]["message"]

@@ -14,6 +14,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.finance_deps import reject
+from app.core.config import get_settings
 from app.models.ledger import Budget
 from app.schemas.ledger import LedgerFilters
 from app.services.analytics import grouped_transactions, summarize
@@ -61,8 +63,11 @@ def category_chart(categories):
 
 
 def period_budgets(db: Session, user_id: str, start: date, end: date):
+    limit = get_settings().pdf_max_budget_rows
     rows = db.scalars(select(Budget).where(Budget.user_id == user_id, Budget.month >= start.isoformat()[:7],
-                                           Budget.month <= end.isoformat()[:7]).order_by(Budget.month, Budget.category)).all()
+                                           Budget.month <= end.isoformat()[:7]).order_by(Budget.month, Budget.category).limit(limit + 1)).all()
+    if len(rows) > limit:
+        reject(422, "report_too_large", "Select a shorter period to include all budgets in the report.")
     if not rows:
         return []
     by_month = defaultdict(lambda: defaultdict(int))
@@ -75,7 +80,7 @@ def period_budgets(db: Session, user_id: str, start: date, end: date):
 def financial_pdf(db: Session, user_id: str, start: date, end: date, generated: date) -> bytes:
     summary = summarize(db, user_id, start, end)
     budgets = period_budgets(db, user_id, start, end)
-    rows = db.execute(filtered_transactions(user_id, LedgerFilters(start=start, end=end)).limit(100)).mappings().all()
+    rows = db.execute(filtered_transactions(user_id, LedgerFilters(start=start, end=end)).limit(get_settings().pdf_max_rows)).mappings().all()
     stream = BytesIO()
     document = SimpleDocTemplate(stream, pagesize=A4, leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42,
                                  title="Personal Finance Agent — Financial report", author="Personal Finance Agent")

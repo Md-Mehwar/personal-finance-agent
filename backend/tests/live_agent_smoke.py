@@ -38,7 +38,7 @@ def run(directory: str, scenario: str) -> None:
                 raise SystemExit(2)
             return response.json() if response.status_code != 204 else None
 
-        request("/agent/preferences", {"enabled": True, "timezone": "Asia/Kolkata", "priority": "balanced"}, "PUT")
+        request("/agent/preferences", {"enabled": True, "external_consent": True, "timezone": "Asia/Kolkata", "priority": "balanced"}, "PUT")
         cid = request("/agent/conversations", {"title": "Synthetic V3 live check"})["id"]
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
         current = today.isoformat()[:7]

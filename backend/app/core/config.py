@@ -107,6 +107,8 @@ class Settings(BaseSettings):
             secret = self.pfa_proxy_secret.get_secret_value() if self.pfa_proxy_secret else ""
             if len(secret) < 32 or not secret.isascii() or not secret.isalnum():
                 raise ValueError("PFA_PROXY_SECRET must contain at least 32 ASCII letters or digits.")
+        if self.agent_timeout_seconds > 50 or self.csv_max_bytes > 4_000_000:
+            raise ValueError("The production proxy requires AGENT_TIMEOUT_SECONDS <= 50 and CSV_MAX_BYTES <= 4000000.")
         if self.ai_enabled:
             if self.ai_provider != "gemini" or not self.gemini_api_key or not self.gemini_api_key.get_secret_value().strip():
                 raise ValueError("Enabled production AI requires Gemini and GEMINI_API_KEY.")

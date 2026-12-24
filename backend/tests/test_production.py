@@ -1,9 +1,18 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import timedelta
+
 import pytest
+from fastapi import HTTPException
+from sqlalchemy import select
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
-from app.core.config import Settings, get_settings
+from app.agent.memory import execution, reserve
+from app.core.config import Settings
+from app.core.security import utc_now
+from app.models.agent import AgentSlot
 from app.core.database import get_db
 from app.main import app, create_app
 from tests.conftest import csrf, register
@@ -55,6 +64,7 @@ def hosted(client, monkeypatch):
     def make(**changes):
         settings = production_settings(**changes)
         monkeypatch.setattr("app.main.get_settings", lambda: settings)
+        monkeypatch.setattr("app.services.rate_limit.get_settings", lambda: settings)
         monkeypatch.setattr("app.api.auth.get_settings", lambda: settings)
         monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
         service = create_app()
@@ -77,6 +87,7 @@ def test_health_only_blocks_registration_and_keeps_probe_open(hosted):
 def test_production_auth_requires_proxy_origin_csrf_and_session(hosted):
     with hosted() as api:
         assert api.get("/api/auth/me").status_code == 401
+        assert api.get("/api/auth/me", headers={"X-PFA-Proxy": "", "X-Forwarded-For": "192.0.2.1"}).status_code == 403
         assert api.get("/api/auth/csrf", headers={"X-PFA-Proxy": ""}).status_code == 403
         assert api.get("/api/auth/csrf", headers={"Host": "other.example.com"}).status_code == 400
         assert api.get("/api/auth/csrf", headers={"X-PFA-Client-IP": "invalid"}).status_code == 403
@@ -101,3 +112,49 @@ def test_production_auth_requires_proxy_origin_csrf_and_session(hosted):
         assert api.post("/api/auth/logout", headers={"X-CSRF-Token": token}).status_code == 403
         assert api.post("/api/auth/logout", headers={"X-CSRF-Token": csrf(api)}).status_code == 200
         assert api.get("/api/auth/me").status_code == 401
+
+
+def test_registration_abuse_limits_survive_new_process(hosted):
+    for number in range(5):
+        with hosted() as api:
+            response = api.post("/api/auth/register", json={
+                "name": "Demo", "email": f"demo{number}@example.com", "password": "synthetic-password",
+            }, headers={"X-CSRF-Token": csrf(api), "X-Forwarded-For": f"192.0.2.{number}"})
+            assert response.status_code == (201 if number < 4 else 429)
+
+
+def test_execution_cap_and_recovery(client):
+    settings = Settings(agent_max_concurrent=1)
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        with execution(db, settings):
+            with pytest.raises(HTTPException) as blocked:
+                with execution(db, settings):
+                    pass
+            assert blocked.value.status_code == 429
+        db.add(AgentSlot(slot=0, lease="abandoned", expires_at=utc_now() - timedelta(seconds=1)))
+        db.commit()
+        with execution(db, settings):
+            assert db.get(AgentSlot, 0).lease != "abandoned"
+        assert not db.scalar(select(AgentSlot))
+
+
+def test_global_budget_is_shared_between_accounts(client):
+    owners = [register(client, f"budget-{n}@example.com")["id"] for n in range(2)]
+    settings = Settings(agent_global_daily_calls=1)
+
+    def attempt(owner):
+        with contextmanager(app.dependency_overrides[get_db])() as db:
+            try:
+                reserve(db, owner, settings)
+            except HTTPException as error:
+                return error.status_code
+            return 200
+
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        postgres = db.get_bind().dialect.name == "postgresql"
+    if postgres:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, owners))
+    else:
+        results = list(map(attempt, owners))
+    assert sorted(results) == [200, 429]

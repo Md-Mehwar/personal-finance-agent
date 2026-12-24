@@ -10,7 +10,7 @@ from app.core.security import hash_password, hash_token, new_token, session_expi
 from app.models.session import AuthSession
 from app.models.user import User
 from app.schemas.auth import CSRFRead, LoginRequest, RegisterRequest, UserRead
-from app.services.rate_limit import client_key, limiter
+from app.services.rate_limit import check_auth
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 _DUMMY_PASSWORD_HASH = hash_password(new_token())
@@ -89,7 +89,7 @@ def register(
     _csrf: str = Depends(require_csrf),
     db: Session = Depends(get_db),
 ) -> User:
-    limiter.check(client_key(request, "register"), 5, 60)
+    check_auth(db, request, "register", payload.email)
     if db.scalar(select(User.id).where(User.email == payload.email)):
         raise HTTPException(status_code=409, detail={"code": "email_exists", "message": "An account with this email already exists."})
     user = User(name=payload.name, email=payload.email, password_hash=hash_password(payload.password), created_at=utc_now())
@@ -111,7 +111,7 @@ def login(
     _csrf: str = Depends(require_csrf),
     db: Session = Depends(get_db),
 ) -> User:
-    limiter.check(client_key(request, "login"), 10, 60)
+    check_auth(db, request, "login", payload.email)
     user = db.scalar(select(User).where(User.email == payload.email))
     verified = verify_password(payload.password, user.password_hash if user else _DUMMY_PASSWORD_HASH)
     if not verified or not user:
