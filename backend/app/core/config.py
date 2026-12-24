@@ -1,15 +1,28 @@
 from functools import lru_cache
-from typing import Self
+from typing import Literal, Self
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 
 class Settings(BaseSettings):
-    app_env: str = "development"
+    app_env: Literal["development", "test", "production"] = "development"
+    frontend_origin: str = ""
+    backend_url: str = ""
+    health_only: bool = False
+    pfa_proxy_secret: SecretStr | None = None
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+    session_hours: int = Field(default=168, ge=1, le=720)
+    request_max_bytes: int = Field(default=65_536, ge=1024, le=262_144)
+    pdf_max_rows: int = Field(default=100, ge=1, le=200)
+    pdf_max_budget_rows: int = Field(default=360, ge=1, le=1000)
+    pdf_max_per_minute: int = Field(default=4, ge=1, le=30)
     app_timezone: str = "Asia/Kolkata"
-    database_url: str = "sqlite:///./finance.db"
+    database_url: str = Field(default="sqlite:///./finance.db", repr=False)
     session_cookie_name: str = "pfa_session"
     csrf_cookie_name: str = "pfa_csrf"
     cookie_secure: bool = False
@@ -21,6 +34,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     ai_enabled: bool = True
+    agent_max_concurrent: int = Field(default=2, ge=1, le=4)
     agent_max_calls: int = Field(default=8, ge=1, le=20)
     agent_max_iterations: int = Field(default=8, ge=2, le=20)
     agent_timeout_seconds: int = Field(default=50, ge=5, le=120)
@@ -33,7 +47,28 @@ class Settings(BaseSettings):
     agent_global_daily_calls: int = Field(default=300, ge=1, le=100_000)
     agent_approval_minutes: int = Field(default=15, ge=1, le=120)
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", case_sensitive=False, hide_input_in_errors=True,
+    )
+
+    @property
+    def production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        return [urlsplit(self.backend_url).hostname] if self.production else ["*"]
+
+    @field_validator("backend_url", "frontend_origin")
+    @classmethod
+    def validate_origin(cls, value: str) -> str:
+        if not value:
+            return value
+        url = urlsplit(value)
+        if (not url.hostname or value != f"https://{url.hostname}" or "." not in url.hostname
+                or not all(part.isascii() and part.replace("-", "").isalnum() for part in url.hostname.split("."))):
+            raise ValueError("Use an exact HTTPS origin with no port, path or trailing slash.")
+        return value
 
     @field_validator("app_timezone")
     @classmethod
@@ -53,12 +88,54 @@ class Settings(BaseSettings):
         return normalized
 
     @model_validator(mode="after")
-    def validate_production_cookies(self) -> Self:
-        if self.app_env.strip().lower() == "production" and not self.cookie_secure:
-            raise ValueError("Production requires COOKIE_SECURE=true and HTTPS")
+    def validate_production(self) -> Self:
+        if not self.production:
+            return self
+        if not self.cookie_secure or not self.backend_url:
+            raise ValueError("Production requires COOKIE_SECURE=true and BACKEND_URL.")
+        if self.log_level == "debug":
+            raise ValueError("Debug logging is disabled in production.")
+        for field in ("session_cookie_name", "csrf_cookie_name"):
+            name = getattr(self, field)
+            if not name.startswith("__Host-"):
+                setattr(self, field, "__Host-" + name)
+        if self.session_cookie_name == self.csrf_cookie_name:
+            raise ValueError("Session and CSRF cookies must have distinct names.")
+        if not self.health_only:
+            if not self.frontend_origin or self.frontend_origin == self.backend_url:
+                raise ValueError("Set the exact public FRONTEND_ORIGIN.")
+            secret = self.pfa_proxy_secret.get_secret_value() if self.pfa_proxy_secret else ""
+            if len(secret) < 32 or not secret.isascii() or not secret.isalnum():
+                raise ValueError("PFA_PROXY_SECRET must contain at least 32 ASCII letters or digits.")
+        if self.ai_enabled:
+            if self.ai_provider != "gemini" or not self.gemini_api_key or not self.gemini_api_key.get_secret_value().strip():
+                raise ValueError("Enabled production AI requires Gemini and GEMINI_API_KEY.")
+            if self.gemini_model != "gemini-3.5-flash-lite":
+                raise ValueError("Only the reviewed Gemini model is enabled for this deployment.")
+        self.database_url = self.production_database_url(self.database_url)
         return self
+
+    @staticmethod
+    def production_database_url(value: str) -> str:
+        url = make_url(value)
+        if (url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"}
+                or not url.host or not url.host.endswith(".neon.tech")
+                or not (url.username and url.password and url.database)
+                or url.query.get("sslmode") not in {"require", "verify-full"}
+                or set(url.query) - {"sslmode", "channel_binding", "sslrootcert"}):
+            raise ValueError("Use the TLS-enabled Neon PostgreSQL connection from the Connect dialog.")
+        # libpq's 'require' alone encrypts traffic without checking the server's identity.
+        url = url.set(drivername="postgresql+psycopg").update_query_dict({
+            "sslmode": "verify-full", "sslrootcert": "system", "channel_binding": "require",
+        })
+        return url.render_as_string(hide_password=False)
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    try:
+        return Settings()
+    except (ValidationError, ValueError, ArgumentError) as exc:
+        # Never print the rejected input, even for malformed credentials.
+        fields = ", ".join(str(item["loc"][0]) for item in exc.errors() if item["loc"]) if isinstance(exc, ValidationError) else ""
+        raise RuntimeError(f"Invalid application settings. Check production configuration. {fields}") from None

@@ -1,6 +1,8 @@
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.core.config import get_settings
+
 
 class BodyLimit:
     """Bound ordinary API writes, including chunked requests, before JSON validation."""
@@ -15,7 +17,7 @@ class BodyLimit:
                 or path.startswith("/api/transactions/import/")):
             await self.app(scope, receive, send)
             return
-        limit = 64 * 1024
+        limit = get_settings().request_max_bytes
         body = bytearray()
         while True:
             message = await receive()

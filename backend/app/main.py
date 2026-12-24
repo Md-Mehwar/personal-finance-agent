@@ -5,15 +5,21 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import account_tools, agent, analytics, auth, chat, expenses, ledger, planning, reports, stats, transfers
 from app.core.body_limit import BodyLimit
+from app.core.config import get_settings
+from app.core.production import ProductionSecurity
 from app.core.database import get_db
 from app.core.errors import http_error_handler, validation_error_handler
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
     application = FastAPI(
+        openapi_url=None if settings.production else "/openapi.json",
+        redirect_slashes=not settings.production,
         title="Personal Finance Agent API",
         description="Private income and expense tracking, budgeting, savings, recurring schedules, and reports.",
         version="3.0.0",
@@ -48,10 +54,21 @@ def create_app() -> FastAPI:
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
-    @application.get("/api/health", tags=["health"])
+    if settings.production:
+        application.add_middleware(ProductionSecurity, settings=settings)
+        application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False)
+
+        @application.get("/api/health", tags=["health"])
+        def liveness() -> dict[str, str]:
+            # Render probes frequently. A liveness probe should let idle Neon compute suspend.
+            return {"status": "ok"}
+
+    @application.get("/api/ready" if settings.production else "/api/health", tags=["health"])
     def health(db: Session = Depends(get_db)) -> dict[str, str]:
         try:
             db.execute(text("SELECT 1"))
+            if settings.production:
+                db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         except SQLAlchemyError as exc:
             raise HTTPException(status_code=503, detail={"code": "database_unavailable", "message": "Database connection failed."}) from exc
         return {"status": "ok"}

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_csrf
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import SESSION_LIFETIME, hash_password, hash_token, new_token, session_expiration, utc_now, verify_password
+from app.core.security import hash_password, hash_token, new_token, session_expiration, utc_now, verify_password
 from app.models.session import AuthSession
 from app.models.user import User
 from app.schemas.auth import CSRFRead, LoginRequest, RegisterRequest, UserRead
@@ -21,8 +21,9 @@ def _set_csrf_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         settings.csrf_cookie_name,
         token,
-        max_age=int(SESSION_LIFETIME.total_seconds()),
+        max_age=settings.session_hours * 3600,
         secure=settings.cookie_secure,
+        httponly=True,
         samesite="strict",
         path="/",
     )
@@ -49,7 +50,7 @@ def _issue_session(request: Request, response: Response, user: User, db: Session
     response.set_cookie(
         settings.session_cookie_name,
         raw_session,
-        max_age=int(SESSION_LIFETIME.total_seconds()),
+        max_age=settings.session_hours * 3600,
         httponly=True,
         secure=settings.cookie_secure,
         samesite="strict",
@@ -141,6 +142,7 @@ def logout(
             db.delete(session)
             db.commit()
     response.delete_cookie(settings.session_cookie_name, path="/", secure=settings.cookie_secure, httponly=True, samesite="strict")
+    response.delete_cookie(settings.csrf_cookie_name, path="/", secure=settings.cookie_secure, httponly=True, samesite="strict")
     return {"message": "Signed out."}
 
 

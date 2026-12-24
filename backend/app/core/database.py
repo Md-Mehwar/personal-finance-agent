@@ -14,6 +14,9 @@ def _make_engine(url: str):
     kwargs: dict[str, object] = {"pool_pre_ping": True, "hide_parameters": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    if url.startswith("postgresql+psycopg"):
+        kwargs.update(pool_size=3, max_overflow=1, pool_timeout=5, pool_recycle=300,
+                      connect_args={"connect_timeout": 8, "prepare_threshold": None})
     database_engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(database_engine, "connect")
