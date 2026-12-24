@@ -1,4 +1,6 @@
 .DS_Store
+.vercel/
+.render/
 .env
 .env.*
 !.env.example

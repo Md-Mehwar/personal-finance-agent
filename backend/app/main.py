@@ -22,7 +22,7 @@ def create_app() -> FastAPI:
         redirect_slashes=not settings.production,
         title="Personal Finance Agent API",
         description="Private income and expense tracking, budgeting, savings, recurring schedules, and reports.",
-        version="3.0.0",
+        version="4.0.0",
     )
     application.add_exception_handler(StarletteHTTPException, http_error_handler)
     application.add_exception_handler(RequestValidationError, validation_error_handler)
