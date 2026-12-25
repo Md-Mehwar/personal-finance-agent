@@ -84,6 +84,20 @@ def test_vercel_routes_and_origin_checks(serverless):
     assert serverless.get("/api/ready").status_code == 503
 
 
+@pytest.mark.parametrize("site", ["same-site", "cross-site"])
+def test_public_probes_accept_browser_navigation_only(serverless, site):
+    headers = {"Sec-Fetch-Site": site, "Sec-Fetch-Mode": "navigate", "Origin": ""}
+    for path, status in [("/api/health", 200), ("/api/finance?__pfa_path=ready", 503)]:
+        result = serverless.get(path, headers=headers)
+        assert result.status_code == status
+        assert result.headers["cache-control"] == "private, no-store"
+        assert serverless.get(path, headers=headers | {"X-Forwarded-Proto": "http"}).status_code == 403
+        assert serverless.get(path, headers=headers | {"Origin": "https://other.example.com"}).status_code == 403
+        assert serverless.post(path, headers=headers | {"Origin": ORIGIN}).status_code == 403
+    for path in ("/api/auth/csrf", "/api/auth/me", "/api/finance?__pfa_path=transactions"):
+        assert serverless.get(path, headers=headers).status_code == 403
+
+
 def create_demo(api, email):
     token = csrf(api)
     body = {"email": email, "password": "synthetic-password", "name": "Visitor", "demo_confirmed": True}

@@ -1,8 +1,8 @@
 # Personal Finance Agent
 
-Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The Financial Assistant uses Gemini to select financial tools, answer follow-up questions and prepare changes for your approval.
+[Open the V4.1 demo](https://personal-finance-agent-bice.vercel.app/) · [Local setup](#local-setup) · [Vercel and Neon setup](#vercel-and-neon-setup)
 
-The [V4.1 Vercel guide](docs/VERCEL.md) covers the single-project deployment. The [Render fallback](docs/DEPLOYMENT.md) remains available on the V4 branch. The public demo uses simulated AI and real account-scoped calculations. In an empty account, choose **Load sample data** to try a fictional salary, three expenses, a budget and a savings goal. Use synthetic data only. Forecasts are informational estimates.
+Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The public demo uses a simulated financial assistant with real calculations on each account’s ledger. Use fictional data only. In a new account, choose **Load sample data** to try a salary, three expenses, a budget and a savings goal.
 
 ## Financial Assistant
 
@@ -12,7 +12,7 @@ Ask “I spent ₹350 on lunch and ₹120 on transport. Add both and tell me my 
 - **Plan ahead** with savings targets, expense forecasts and suggested budget limits. Download a PDF report for the period you choose.
 - **Review activity** in persistent conversations. Follow tool calls, cancel a request, or approve or reject a proposal. Deletions require explicit confirmation.
 
-The screenshots use synthetic accounts and transactions.
+These V3 screenshots show the assistant on desktop and mobile with synthetic transactions.
 
 <img src="docs/screenshots/v3-assistant-desktop.png" alt="Desktop assistant showing budget usage and a two-expense approval" width="720">
 <img src="docs/screenshots/v3-assistant-mobile.png" alt="Mobile assistant showing a quarterly financial report" width="195">
@@ -21,7 +21,9 @@ The screenshots use synthetic accounts and transactions.
 
 ## Architecture
 
-The Vercel project serves React and routes same-origin API requests to FastAPI. The demo planner runs locally in the function. When Gemini is configured for an eligible environment, the assistant shares selected results only after consent. Account-scoped services calculate financial figures in integer paise. The approval executor revalidates each proposed change against the current ledger before committing it.
+Vercel serves the React build and routes `/api/*` on the same origin to one FastAPI function in Singapore. The function connects to pooled Neon PostgreSQL with certificate and hostname verification. Secure, HttpOnly, SameSite Strict cookies identify the session. Writes require the canonical origin and a session-bound CSRF token.
+
+The demo planner runs inside the function. Account-scoped services calculate amounts in integer paise. The approval executor revalidates each proposed change against the current ledger before committing it. In an eligible local environment, Gemini can receive selected results after explicit consent.
 
 ```mermaid
 flowchart LR
@@ -55,6 +57,19 @@ flowchart LR
 - Existing AI category suggestions and Ask My Spending. The mock provider remains the default.
 
 React, TypeScript, Vite, Tailwind CSS, React Router, Lucide, and Recharts power the UI. FastAPI, Pydantic, SQLAlchemy, Psycopg, PostgreSQL, and Alembic power the API and data layer. ReportLab generates PDF reports. Pytest and Playwright verify the application.
+
+## Vercel and Neon setup
+
+1. Use `feature/vercel-serverless` and an existing Neon database in Singapore. From `backend/`, run `.venv/bin/python -m app.migrate` with the production dependencies installed. Enter the direct URI at the hidden prompt and confirm revision `0008`.
+2. Import the repository into a single Vercel Hobby project. Select the repository root, the Other preset, Node 24.x and the production branch `feature/vercel-serverless`. The Python runtime uses `.python-version`. Run `npm ci --prefix frontend` to install and `npm run build --prefix frontend` to build `frontend/dist`.
+3. Enable Vercel system variables. Set the [production environment variables](docs/VERCEL.md#vercel-setup), including `PFA_DEPLOYMENT=vercel`, `AI_PROVIDER=mock` and the pooled Neon URI as the sensitive `DATABASE_URL`. The function derives its origin from `VERCEL_PROJECT_PRODUCTION_URL`.
+4. After deployment, check [health](https://personal-finance-agent-bice.vercel.app/api/health) and [readiness](https://personal-finance-agent-bice.vercel.app/api/ready). Both should return `ok`. Readiness also checks the database revision. These public GET endpoints accept direct browser navigation. Private API routes require the application’s same-origin flow.
+
+### Demo limits
+
+- The assistant handles supported prompts with a daily limit of 12 planner calls per account and 60 across the demo. A single prompt can take several calls. Forecasts are estimates. Recurring payments require confirmation.
+- CSV imports accept up to 1 MiB and 1,000 rows. Downloads are capped at 4,000,000 bytes. Filter larger exports by month or transaction type.
+- The personal demo uses [Vercel Hobby](https://vercel.com/docs/plans/hobby) and [Neon Free](https://neon.com/docs/introduction/plans). Neon can suspend after five idle minutes, so the first request may take longer. Check project usage and recovery options in the [deployment guide](docs/VERCEL.md#limits-and-hosted-checks).
 
 ## Local setup
 

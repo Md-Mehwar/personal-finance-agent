@@ -1,6 +1,6 @@
 # V4.1 on Vercel and Neon
 
-Use `feature/vercel-serverless`, based on V4 commit `db30651be534d7cbd44b3e779e9944aa1ae4d0c2`. The public URL and hosted verification are pending. This configuration is for a personal, non-commercial portfolio with fictional records. The [Render fallback](DEPLOYMENT.md) uses the separate `feature/production-deployment` branch.
+Use `feature/vercel-serverless`, based on V4 commit `db30651be534d7cbd44b3e779e9944aa1ae4d0c2`. The [public demo](https://personal-finance-agent-bice.vercel.app/) uses this branch. This configuration is for a personal, non-commercial portfolio with fictional records. The [Render fallback](DEPLOYMENT.md) uses the separate `feature/production-deployment` branch.
 
 ## Architecture
 
@@ -89,7 +89,7 @@ Google’s unpaid Gemini service restricts personal, sensitive and confidential 
 - [Neon Free](https://neon.com/docs/introduction/plans) lists 100 CU-hours per project, 1 GB storage, 5 GB transfer, a five-minute idle suspension and up to six hours of instant restore. Cold starts can delay the first request. The target is zero recurring charges within plan limits. Check actual usage in both dashboards.
 - [Pillow CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) currently has no published patched version. ReportLab depends on Pillow. The app accepts CSV and uses a bundled font for PDF rendering. It has no image upload or ImageMath execution route.
 
-Verify `/api/health` returns `{"status":"ok"}` and `/api/ready` also reports revision `0008`. Use two synthetic accounts to verify secure cookies, CSRF, login, logout, password changes, refresh and persistence after idle time. Test sample data, manual ledger edits, budgets, goals, analytics, recurring payments, PDF and CSV transfers. Test the simulated assistant’s history, rejected and approved proposals, and replay one approval. Check account isolation and mobile layouts. Record only sanitized results, then remove the test accounts. Add the public URL to the README after hosted verification.
+Verify `/api/health` returns `{"status":"ok"}` and `/api/ready` also reports revision `0008`. Use two synthetic accounts to verify secure cookies, CSRF, login, logout, password changes, refresh and persistence after idle time. Test sample data, manual ledger edits, budgets, goals, analytics, recurring payments, PDF and CSV transfers. Test the simulated assistant’s history, rejected and approved proposals, and replay one approval. Check account isolation and mobile layouts. Record only sanitized results, then remove the test accounts. Check both public GET probes from a browser link as well as from the application. Cross-site requests to private routes must return 403.
 
 ## Maintenance
 

@@ -43,8 +43,6 @@ class ProductionSecurity:
         if self.settings.serverless:
             if not self.restore_route(scope) or headers.get("x-forwarded-proto") != "https":
                 return False
-            if headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
-                return False
         if scope["method"] == "GET" and scope["path"] in {"/api/health", "/api/ready"}:
             return True
         if self.settings.health_only:
@@ -52,6 +50,8 @@ class ProductionSecurity:
         if scope["method"] != "GET" and origin != self.settings.frontend_origin:
             return False
         if self.settings.serverless:
+            if headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+                return False
             visitor = headers.get("x-vercel-forwarded-for", "")
         else:
             expected = self.settings.pfa_proxy_secret.get_secret_value()
