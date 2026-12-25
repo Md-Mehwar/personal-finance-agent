@@ -2,7 +2,7 @@
 
 Track income, expenses, budgets, savings goals and recurring payments in Indian rupees. The Financial Assistant uses Gemini to select financial tools, answer follow-up questions and prepare changes for your approval.
 
-The [V4 deployment guide](docs/DEPLOYMENT.md) covers the free portfolio demo. In an empty account, choose **Load sample data** to try a fictional salary, three expenses, a budget and a savings goal. Use synthetic data only. Forecasts are informational estimates.
+The [V4.1 Vercel guide](docs/VERCEL.md) covers the single-project deployment. The [Render fallback](docs/DEPLOYMENT.md) remains available on the V4 branch. The public demo uses simulated AI and real account-scoped calculations. In an empty account, choose **Load sample data** to try a fictional salary, three expenses, a budget and a savings goal. Use synthetic data only. Forecasts are informational estimates.
 
 ## Financial Assistant
 
@@ -21,14 +21,14 @@ The screenshots use synthetic accounts and transactions.
 
 ## Architecture
 
-React sends authenticated requests to FastAPI. The assistant limits tool calls and shares selected results with Gemini. Account-scoped services calculate financial figures in integer paise. The approval executor revalidates each proposed change against the current ledger before committing it.
+The Vercel project serves React and routes same-origin API requests to FastAPI. The demo planner runs locally in the function. When Gemini is configured for an eligible environment, the assistant shares selected results only after consent. Account-scoped services calculate financial figures in integer paise. The approval executor revalidates each proposed change against the current ledger before committing it.
 
 ```mermaid
 flowchart LR
-    UI[React assistant] -->|Same-origin API| Proxy[Vercel function]
-    Proxy -->|HTTPS and shared proxy secret| API[FastAPI on Render]
+    UI[React on Vercel] -->|Same-origin API| API[FastAPI on Vercel]
     API --> Agent[Tool orchestration]
-    Agent <-->|Tool requests and selected results| Gemini[Gemini]
+    Agent --> Demo[Simulated planner]
+    Agent <-->|Optional with consent| Gemini[Gemini]
     Agent --> Tools[Account-scoped finance services]
     Agent --> Proposals[Stored proposals]
     UI -->|Approve or reject| API
@@ -95,7 +95,7 @@ cd frontend
 npm run dev
 ```
 
-Open the [application](http://127.0.0.1:5173/), [Swagger API reference](http://127.0.0.1:8000/docs), or [database-backed health endpoint](http://127.0.0.1:8000/api/health). For production use the [Render, Neon and Vercel deployment guide](docs/DEPLOYMENT.md).
+Open the [application](http://127.0.0.1:5173/), [Swagger API reference](http://127.0.0.1:8000/docs), or [database-backed health endpoint](http://127.0.0.1:8000/api/health). For production use the [single-project Vercel and Neon guide](docs/VERCEL.md).
 
 ### Configuration and calculation rules
 
@@ -175,7 +175,8 @@ Recurring transactions require explicit confirmation. Notifications are in-app a
 
 - [Architecture and schema](docs/ARCHITECTURE.md)
 - [Financial assistant guide and API](docs/V3_AGENT.md)
-- [Deployment, security, free-tier limits and recovery](docs/DEPLOYMENT.md)
+- [Vercel deployment, privacy, quotas and recovery](docs/VERCEL.md)
+- [Render fallback](docs/DEPLOYMENT.md)
 - [Interview preparation](docs/INTERVIEW_PREP.md)
 - [QA matrix and verification results](docs/TEST_CASE_MATRIX.md)
 - [Bug log](docs/BUG_LOG.md)

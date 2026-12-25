@@ -15,7 +15,7 @@ flowchart LR
     Alembic --> Store
 ```
 
-The SPA uses React Router for overview, ledger, income, budget, analytics, savings, recurring, reports, existing AI chat, and settings routes. FastAPI authorizes requests from the HttpOnly session. React applies the selected theme via CSS custom properties, which cover form controls and chart styles. An inline startup script applies the saved browser preference before first paint. The theme selection is independent of the stored account preference for the initial dashboard month.
+The SPA uses React Router for overview, ledger, income, budget, analytics, savings, recurring, reports, existing AI chat, and settings routes. FastAPI authorizes requests from the HttpOnly session. React applies the selected theme via CSS custom properties, which cover form controls and chart styles. The same-origin theme script applies the saved browser preference before first paint. The theme selection is independent of the stored account preference for the initial dashboard month.
 
 ## Database
 
@@ -60,7 +60,7 @@ sequenceDiagram
 
 Weekly recurrence uses seven-day intervals. Monthly, quarterly, and yearly recurrence calculates dates from the original anchor, preserving intent across short months and leap years. The scheduler exposes the oldest unconfirmed occurrence and advances only on confirmation. It uses an atomic conditional update and a database uniqueness constraint.
 
-CSV preview validates the header and rows, checks duplicates, and records a receipt for the file hash. Confirmation compares the uploaded bytes to the receipt, validates again, and serializes imports for the same account before inserting all accepted rows in one transaction. A successful retry returns the same result. Exports protect formula-like text and stream account-filtered rows. PDF reports use the same aggregate service and render data in memory.
+CSV preview validates the header and rows, checks duplicates, and records a receipt for the file hash. Confirmation compares the uploaded bytes to the receipt, validates again, and serializes imports for the same account before inserting all accepted rows in one transaction. A successful retry returns the same result. Exports protect formula-like text. Local and Render exports stream account-filtered rows. Vercel bounds the UTF-8 output before returning the download. PDF reports use the same aggregate service and render data in memory.
 
 The notification center materializes in-app events when it is read. Keys distinguish budget scope and threshold, recurring occurrence and due status, and goal milestones. Unique constraints and conflict handling prevent duplicates, including concurrent refreshes. Read actions run under account ownership and CSRF validation.
 
@@ -94,7 +94,9 @@ flowchart LR
 
 Revision `0006` adds `agent_conversations` with account ownership and a run lease, `agent_messages` with message text and bounded structured results, `agent_approvals` with a conversation/account foreign key and exact action snapshots, `agent_preferences` with consent and planning controls, and `agent_usage` with daily provider call and token counts. The V2 finance tables and their account ownership remain in place.
 
-V4 adds the Vercel function and a fixed HTTPS backend origin. The proxy forwards only selected session, CSRF and request headers. Render authenticates the proxy separately from the user. Production browser writes require the exact frontend origin and the session-bound CSRF token. Sessions survive process restarts because PostgreSQL stores their hashes and expiry.
+V4.1 routes the browser directly to a single FastAPI function at the canonical Vercel origin. The function validates the host, HTTPS, edge-provided client address and request origin. A small pool reuses warm connections to Neon. The separate migration command uses a direct connection. [Vercel deployment](VERCEL.md)
+
+The V4 fallback uses a Vercel proxy and a fixed HTTPS backend origin. The proxy forwards only selected session, CSRF and request headers. Render authenticates the proxy separately from the user. Production browser writes require the exact frontend origin and the session-bound CSRF token. Sessions survive process restarts because PostgreSQL stores their hashes and expiry.
 
 Revision `0007` adds external consent, persistent authentication counters and time-limited AI execution leases. Revision `0008` adds the per-account sample ledger marker. Sample creation claims the marker and inserts records in one transaction. Account deletion checks the password and removes the account and its data through foreign-key cascades. [Production routing and recovery](DEPLOYMENT.md)
 

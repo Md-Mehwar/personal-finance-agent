@@ -84,4 +84,4 @@ Financial amounts remain integer paise. Historical averages include empty comple
 
 ## Deployment preparation
 
-For V4, follow the [deployment and recovery guide](DEPLOYMENT.md) for the Vercel function, Render startup migrations, Neon connection, consent and hosted verification.
+Use the [V4.1 single-project guide](VERCEL.md) for Vercel and Neon, or the [V4 Render guide](DEPLOYMENT.md) for the separate backend. The public free demo uses the simulated planner.
