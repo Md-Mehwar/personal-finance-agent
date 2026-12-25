@@ -28,6 +28,7 @@ def read_preferences(user: Account, db: Store):
     return memory.preferences(db, user.id, settings) | {
         "available": settings.ai_enabled and settings.ai_configured and settings.ai_provider in {"gemini", "mock"},
         "external_provider": settings.ai_provider != "mock",
+        "simulated": settings.ai_provider == "mock",
     }
 
 

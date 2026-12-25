@@ -78,7 +78,10 @@ def csrf_token(request: Request, response: Response, db: Session = Depends(get_d
         if auth_session:
             auth_session.csrf_hash = hash_token(token)
             db.commit()
-    return CSRFRead(csrf_token=token, timezone=settings.app_timezone, portfolio_demo=settings.production)
+    return CSRFRead(
+        csrf_token=token, timezone=settings.app_timezone, portfolio_demo=settings.production,
+        simulated_ai=settings.ai_enabled and settings.ai_provider == "mock",
+    )
 
 
 @router.post("/register", response_model=UserRead, status_code=201)

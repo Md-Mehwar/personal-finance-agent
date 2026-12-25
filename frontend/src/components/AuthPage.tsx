@@ -5,7 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, login, register } from '../services/api'
 import type { User } from '../types'
 
-export function AuthPage({ onAuthenticated, demo }: { onAuthenticated: (user: User) => void; demo: boolean }) {
+export function AuthPage({ onAuthenticated, demo, simulated }: {
+  onAuthenticated: (user: User) => void; demo: boolean; simulated: boolean
+}) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   useEffect(() => {
     document.title = (mode === 'login' ? 'Sign in' : 'Create account') + ' · Personal Finance Agent'
@@ -53,7 +55,7 @@ export function AuthPage({ onAuthenticated, demo }: { onAuthenticated: (user: Us
             <h2>{mode === 'login' ? 'Sign in to your account' : 'Create your account'}</h2>
             <p>{mode === 'login' ? 'Your spending overview is waiting.' : 'A clearer picture of your money starts here.'}</p>
           </div>
-          {demo && <p className="demo-notice">Portfolio demo. Use a fictional name, email and financial records with a unique password.</p>}
+          {demo && <p className="demo-notice">Portfolio demo. Use a fictional name, email and financial records with a unique password. {simulated && 'AI responses are simulated. No data is sent to Gemini.'}</p>}
           <form className="auth-form" onSubmit={submit}>
             {mode === 'register' && (
               <label className="field-label">Full name

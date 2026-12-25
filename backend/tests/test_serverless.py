@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import _make_engine, get_db
 from app.main import app, create_app
 from tests.conftest import csrf
+from tests.test_v2_account_tools import CSV, upload
 
 ORIGIN = "https://portfolio.example.com"
 POOLED = "postgresql://test:placeholder@ep-example-pooler.neon.tech/test?sslmode=require"
@@ -115,6 +117,67 @@ def test_secure_session_isolation_and_approval_replay(serverless):
     assert serverless.get("/api/transactions").json()["total"] == 5
     assert serverless.post("/api/auth/logout", headers=headers).status_code == 200
     assert serverless.get("/api/auth/me").status_code == 401
+
+
+def test_serverless_downloads_and_response_limits(serverless, monkeypatch):
+    create_demo(serverless, "downloads@example.com")
+    preview = upload(serverless, "preview")
+    assert preview.status_code == 200
+    assert upload(serverless, preview.json()["batch_id"] + "/confirm").status_code == 200
+    export = serverless.get("/api/finance?__pfa_path=transactions%2Fexport&month=2024-12")
+    assert export.status_code == 200 and b"Demo wage" in export.content
+    pdf = serverless.get("/api/reports/pdf?month=2024-12&__pfa_path=reports%2Fpdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+    assert pdf.headers["cache-control"] == "private, no-store"
+    monkeypatch.setenv("DOWNLOAD_MAX_BYTES", "1024")
+    monkeypatch.setenv("CSV_MAX_BYTES", "1024")
+    get_settings.cache_clear()
+    assert serverless.get("/api/reports/pdf?month=2024-12").status_code == 413
+    assert upload(serverless, "preview", CSV * 20).status_code == 413
+    for index in range(6):
+        response = serverless.post(
+            "/api/expenses", headers={"Idempotency-Key": f"export-example-{index}", "X-CSRF-Token": csrf(serverless)},
+            json={"description": "X" * 230, "expense_date": "2024-12-11", "amount": "2.50", "category": "Groceries"},
+        )
+        assert response.status_code == 201
+    oversized = serverless.get("/api/transactions/export")
+    assert oversized.status_code == 413 and oversized.json()["error"]["code"] == "export_too_large"
+    assert "content-disposition" not in oversized.headers
+
+
+def test_timed_out_agent_cannot_publish_a_late_proposal(serverless, monkeypatch):
+    from app.agent import orchestrator
+
+    token = create_demo(serverless, "timeout@example.com")
+    headers = {"X-CSRF-Token": token}
+    cid = serverless.post("/api/agent/conversations", headers=headers, json={"title": "Timeout"}).json()["id"]
+    clock = iter([0, 0, 60])
+    monkeypatch.setattr(orchestrator, "monotonic", lambda: next(clock))
+    result = serverless.post(f"/api/agent/conversations/{cid}/messages", headers=headers,
+                             json={"text": "I spent ₹35 on lunch today."})
+    assert result.status_code == 503
+    detail = serverless.get(f"/api/agent/conversations/{cid}").json()
+    assert detail["active"] is False and detail["approvals"] == []
+    assert serverless.get("/api/transactions").json()["total"] == 0
+
+
+@pytest.mark.skipif(not os.environ.get("PFA_TEST_POSTGRES_URL"), reason="Concurrent approval requires PostgreSQL")
+def test_serverless_concurrent_approval(serverless):
+    token = create_demo(serverless, "race@example.com")
+    headers = {"X-CSRF-Token": token}
+    cid = serverless.post("/api/agent/conversations", headers=headers, json={"title": "Race"}).json()["id"]
+    result = serverless.post(f"/api/agent/conversations/{cid}/messages", headers=headers,
+                             json={"text": "I spent ₹25 on lunch today."})
+    approval = result.json()["approval"]["id"]
+
+    def approve(_):
+        return serverless.post(f"/api/agent/approvals/{approval}/decision", headers=headers, json={"decision": "approve"})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        decisions = list(pool.map(approve, range(2)))
+    assert all(response.status_code == 200 for response in decisions)
+    assert decisions[0].json() == decisions[1].json()
+    assert serverless.get("/api/transactions").json()["total"] == 1
 
 
 def test_serverless_pool_releases_connections_after_rollback():

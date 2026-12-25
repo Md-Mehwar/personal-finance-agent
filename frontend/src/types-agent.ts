@@ -7,6 +7,7 @@ export interface AgentPreferences {
   priority: 'balanced' | 'reduce_spending' | 'build_savings'
   available: boolean
   external_provider: boolean
+  simulated: boolean
 }
 
 export interface Conversation {

@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.finance_deps import Account, CSRF, Store, reject, today
@@ -39,8 +39,17 @@ CSV_UPLOAD = {"requestBody": {"required": True, "content": {"text/csv": {"schema
 
 
 def csv_download(rows, filename):
-    return StreamingResponse(encode_csv(rows), media_type="text/csv",
-                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    settings = get_settings()
+    if not settings.serverless:
+        return StreamingResponse(encode_csv(rows), media_type="text/csv", headers=headers)
+    # Check the final UTF-8 size before sending headers so a large export never looks complete.
+    content = bytearray()
+    for line in encode_csv(rows):
+        content.extend(line.encode("utf-8"))
+        if len(content) > settings.download_max_bytes:
+            reject(413, "export_too_large", "Choose a shorter period or a transaction type for this export.")
+    return Response(bytes(content), media_type="text/csv", headers=headers)
 
 
 @router.get("/transactions/export", response_class=StreamingResponse, responses=CSV_DOWNLOAD)

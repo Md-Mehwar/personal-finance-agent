@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     log_level: Literal["debug", "info", "warning", "error"] = "info"
     session_hours: int = Field(default=168, ge=1, le=720)
     request_max_bytes: int = Field(default=65_536, ge=1024, le=262_144)
+    download_max_bytes: int = Field(default=4_000_000, ge=1024, le=4_000_000)
     pdf_max_rows: int = Field(default=100, ge=1, le=200)
     pdf_max_budget_rows: int = Field(default=360, ge=1, le=1000)
     pdf_max_per_minute: int = Field(default=4, ge=1, le=30)

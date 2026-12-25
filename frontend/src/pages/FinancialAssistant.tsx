@@ -313,6 +313,7 @@ export default function FinancialAssistant() {
       <button className="button button-soft" onClick={() => { setError(''); activity.refresh(); setDialog('activity') }}><History size={17} />Activity</button>
       <button className="button button-soft" onClick={() => { setError(''); setDialog('settings') }}><Settings2 size={17} />AI settings</button>
     </div>} />
+    {prefs?.simulated && <p className="agent-privacy">Simulated assistant. It follows predefined prompts and uses your account’s records for calculations. Try a suggested prompt to see how approvals work.</p>}
     {prefs?.external_provider && <p className="agent-privacy">External AI processes prompts, expense descriptions and selected financial results. Use only synthetic data. <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Review Google’s free and paid data policies</a>.</p>}
     {prefs && !enabled && <p className="agent-privacy">{prefs.available ? 'Enable the assistant in AI settings to send a message.' : 'The financial assistant is unavailable with the current server settings.'}</p>}
     <Status error={dialog ? undefined : error || preferences.error} />

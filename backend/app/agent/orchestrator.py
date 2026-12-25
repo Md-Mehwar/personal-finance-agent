@@ -87,8 +87,8 @@ def run_tools(ctx: ToolContext, planner, state: Run, *, check: Callable, publish
     for _ in range(ctx.settings.agent_max_iterations):
         step = think(ctx, planner, deadline, check)
         check()
-        if monotonic() > deadline:
-            break
+        if monotonic() >= deadline:
+            raise AIUnavailable("The assistant reached its time limit. Try a more focused question.")
         if len(step.calls) == 1 and step.calls[0].name == END_TOOL:
             try:
                 return Finish.model_validate(step.calls[0].args)
@@ -101,6 +101,8 @@ def run_tools(ctx: ToolContext, planner, state: Run, *, check: Callable, publish
         observations = []
         for call in step.calls:
             check()
+            if monotonic() >= deadline:
+                raise AIUnavailable("The assistant reached its time limit. Try a more focused question.")
             count += 1
             tool = TOOLS.get(call.name)
             signature = json.dumps([call.name, call.args], sort_keys=True)

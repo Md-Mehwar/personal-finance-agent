@@ -49,4 +49,5 @@ class UserRead(BaseModel):
 class CSRFRead(BaseModel):
     csrf_token: str
     portfolio_demo: bool
+    simulated_ai: bool
     timezone: str

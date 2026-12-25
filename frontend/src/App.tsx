@@ -31,12 +31,17 @@ function FinanceApp() {
   const [timezone, setTimezone] = useState('Asia/Kolkata')
   const [loading, setLoading] = useState(true)
   const [demo, setDemo] = useState(false)
+  const [simulated, setSimulated] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
-    bootstrapCsrf().then(({ timezone, portfolio_demo }) => {
-      if (active) { setTimezone(timezone); setDemo(portfolio_demo) }
+    bootstrapCsrf().then(({ timezone, portfolio_demo, simulated_ai }) => {
+      if (active) {
+        setTimezone(timezone)
+        setDemo(portfolio_demo)
+        setSimulated(portfolio_demo && simulated_ai)
+      }
       return getMe()
     })
       .then((account) => { if (active) setUser(account) })
@@ -59,11 +64,12 @@ function FinanceApp() {
     {loading ? <p role="status">Connecting to the finance service. A cold start can take about a minute.</p>
       : <div><Status error={error} /><button className="button button-primary" onClick={() => location.reload()}>Retry</button></div>}
   </main>
-  if (!user) return <AuthPage demo={demo} onAuthenticated={setUser} />
-  return <PrivateWorkspace key={user.id} user={user} timezone={timezone} onProfile={setUser} onLogout={signOut} />
+  if (!user) return <AuthPage demo={demo} simulated={simulated} onAuthenticated={setUser} />
+  return <PrivateWorkspace key={user.id} simulated={simulated} user={user} timezone={timezone} onProfile={setUser} onLogout={signOut} />
 }
 
-function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
+function PrivateWorkspace({ user, timezone, onProfile, onLogout, simulated }: {
+  simulated: boolean
   user: User; timezone: string; onProfile: (user: User) => void; onLogout: () => Promise<void>
 }) {
   const preferences = useResource<AccountSettings>('/settings')
@@ -71,6 +77,7 @@ function PrivateWorkspace({ user, timezone, onProfile, onLogout }: {
   if (preferences.data?.preferences.dashboard_period === 'previous') now.setUTCMonth(now.getUTCMonth() - 1)
   const initialMonth = now.toISOString().slice(0, 7)
   return <Layout user={user} onLogout={onLogout}>
+    {simulated && <p className="agent-privacy">Portfolio demo · AI responses are simulated. Financial calculations and approvals use your sample records.</p>}
     <Suspense fallback={<Status loading />}><Routes>
       <Route index element={preferences.loading ? <Status loading /> : <Dashboard key={initialMonth} user={user} timezone={timezone} initialMonth={initialMonth} sampleAvailable={preferences.data?.sample_available} onSample={preferences.refresh} />} />
       <Route path="transactions" element={<Transactions timezone={timezone} />} />

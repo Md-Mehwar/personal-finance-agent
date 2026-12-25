@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 let csrfToken = ''
-type Bootstrap = { timezone: string; portfolio_demo: boolean }
+type Bootstrap = { timezone: string; portfolio_demo: boolean; simulated_ai: boolean }
 let csrfRequest: Promise<Bootstrap> | undefined
 
 async function requestApi(path: string, init: RequestInit = {}) {
@@ -33,7 +33,7 @@ export function bootstrapCsrf(): Promise<Bootstrap> {
     if (!response.ok) throw new ApiError('Could not connect to the finance service.', response.status)
     const result = (await response.json()) as Bootstrap & { csrf_token: string }
     csrfToken = result.csrf_token
-    return { timezone: result.timezone, portfolio_demo: result.portfolio_demo }
+    return { timezone: result.timezone, portfolio_demo: result.portfolio_demo, simulated_ai: result.simulated_ai }
   }).finally(() => { csrfRequest = undefined })
   return csrfRequest
 }
