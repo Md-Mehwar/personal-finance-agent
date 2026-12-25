@@ -3,6 +3,7 @@ from typing import Literal, Self
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import certifi
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
@@ -151,9 +152,10 @@ class Settings(BaseSettings):
                 or url.query.get("sslmode") not in {"require", "verify-full"}
                 or set(url.query) - {"sslmode", "channel_binding", "sslrootcert"}):
             raise ValueError("Use the TLS-enabled Neon PostgreSQL connection from the Connect dialog.")
-        # libpq's 'require' alone encrypts traffic without checking the server's identity.
+        # Psycopg's macOS binary can have an empty OpenSSL system trust store.
+        # Always use the packaged public roots, never a CA path supplied by the URI.
         url = url.set(drivername="postgresql+psycopg").update_query_dict({
-            "sslmode": "verify-full", "sslrootcert": "system", "channel_binding": "require",
+            "sslmode": "verify-full", "sslrootcert": certifi.where(), "channel_binding": "require",
         })
         return url.render_as_string(hide_password=False)
 

@@ -17,7 +17,7 @@ The repository root uses the Other preset. Vite produces static files in `fronte
 
 ## Prepare the existing Neon database
 
-1. Use the existing Singapore project. In **Connect** select its intended branch, database and schema-owning role. Turn **Connection pooling** off for the direct connection. Keep the TLS query parameters and URL-encoded password.
+1. Use the existing Singapore project. In **Connect** select its intended branch, database and schema-owning role. Turn **Connection pooling** off for the direct connection. Keep the TLS query parameters and URL-encoded password. Copy only the PostgreSQL URI from the connection dialog. The migration prompt hides input and rejects pooled endpoints.
 2. In a private terminal, use a clean checkout of this branch. Run these commands from the repository root. The last command prompts for the direct URI with input hidden. The command validates the destination before opening a connection. It runs Alembic under a transaction advisory lock and checks the schema, foreign keys and indexes. It never reads a database URL from a developer environment as a fallback.
 
 ```bash
@@ -28,7 +28,7 @@ cd backend
 ```
 
 3. Confirm `Database ready at revision 0008.` The current database stays in place. For existing data, check the restore window and back up first. For V4.1 the migration is additive and safe to repeat. Never import the local ledger or use the hosted database for regression fixtures.
-4. In the same Neon project and database, turn **Connection pooling** on. Use this second URI only in the Vercel Production environment. It must contain `-pooler` in its hostname. The application upgrades the standard Neon URI to Psycopg with `sslmode=verify-full`, system roots and required channel binding. It disables automatic prepared statements, checks connections before reuse and allows one warm connection plus one overflow per function instance. The pool wait is five seconds, connection timeout eight seconds and recycling interval two minutes. Sessions close after each request. [Neon TLS](https://neon.com/docs/connect/connect-securely) · [Neon pooling](https://neon.com/docs/connect/connection-pooling)
+4. In the same Neon project and database, turn **Connection pooling** on. Use this second URI only in the Vercel Production environment. It must contain `-pooler` in its hostname. The application upgrades the standard Neon URI to Psycopg with `sslmode=verify-full`, Certifi’s public CA bundle and required channel binding. It disables automatic prepared statements, checks connections before reuse and allows one warm connection plus one overflow per function instance. The pool wait is five seconds, connection timeout eight seconds and recycling interval two minutes. Sessions close after each request. [Neon TLS](https://neon.com/docs/connect/connect-securely) · [Neon pooling](https://neon.com/docs/connect/connection-pooling)
 
 ## Vercel setup
 
@@ -96,5 +96,7 @@ Verify `/api/health` returns `{"status":"ok"}` and `/api/ready` also reports rev
 Use **Deployments** to redeploy a verified commit after changes to environment variables. Check **Settings → Environments** before updating production. The production branch automatically deploys new commits. Keep secrets scoped to Production.
 
 For database changes, test on disposable PostgreSQL, check backup availability and run the direct migration command once before deployment. For a failed release, roll back to a schema-compatible build. A Vercel rollback changes code only. Verify Neon’s restore window independently. Rotate the Neon password in its dashboard, replace the pooled URI on Vercel and redeploy. Disable all assistant features with `AI_ENABLED=false`.
+
+The migration command reports a safe error class, a recognized cause and the PostgreSQL SQLSTATE when available. It omits raw driver text, SQL parameters, role names and connection strings. For TLS failures, check the installed Certifi bundle and the original Neon hostname. For permission errors, check the schema owner and the writable branch. For lock timeouts, allow the concurrent migration to finish. For revision errors, check the selected database and checkout before retrying.
 
 A 403 usually calls for checking the canonical domain, production environment, origin, cookies and CSRF header. A 503 on readiness calls for checking the pooled URL, role, TLS and revision. Use request IDs and sanitized runtime logs. Never include passwords, connection strings, session cookies or financial records in reports.

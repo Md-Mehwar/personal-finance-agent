@@ -4,6 +4,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import certifi
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -58,7 +59,7 @@ def test_pooled_tls_and_serverless_limits(serverless):
     url = make_url(settings.database_url)
     assert url.query["sslmode"] == "verify-full"
     assert url.query["channel_binding"] == "require"
-    assert url.query["sslrootcert"] == "system"
+    assert url.query["sslrootcert"] == certifi.where()
     assert settings.allowed_hosts == ["portfolio.example.com"]
     for changes in [
         {"database_url": POOLED.replace("-pooler", "")}, {"backend_url": "https://other.example.com"},

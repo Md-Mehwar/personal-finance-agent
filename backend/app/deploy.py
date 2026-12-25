@@ -2,40 +2,62 @@
 
 import os
 import sys
+from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import inspect, text
-from sqlalchemy.engine import make_url
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import Connection, make_url
+from sqlalchemy.pool import NullPool
 
-from app.core.config import get_settings
+from app.core.base import Base
+from app.core.config import Settings, get_settings
 
 
-def migrate_and_check():
-    settings = get_settings()
-    if not settings.production or settings.serverless:
-        raise RuntimeError("Use a direct production connection for migrations.")
-    if "-pooler." in (make_url(settings.database_url).host or ""):
-        raise RuntimeError("Use the direct Neon connection for startup migrations.")
-    config = Config("alembic.ini")
-    command.upgrade(config, "head")
+def verify_schema(connection: Connection, expected: str) -> None:
+    schema = inspect(connection)
+    if not set(Base.metadata.tables).issubset(schema.get_table_names()):
+        raise RuntimeError("Missing application tables.")
+    for name, table in Base.metadata.tables.items():
+        keys = {tuple(key["constrained_columns"]) for key in schema.get_foreign_keys(name)}
+        if any(tuple(key.column_keys) not in keys for key in table.foreign_key_constraints):
+            raise RuntimeError("Missing ownership constraints.")
+        indexes = {index["name"] for index in schema.get_indexes(name)}
+        if any(index.name not in indexes for index in table.indexes):
+            raise RuntimeError("Missing application indexes.")
+    revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    if revision != expected:
+        raise RuntimeError("Database revision differs from Alembic head.")
 
-    from app.core.database import Base, engine
 
-    with engine.connect() as connection:
-        schema = inspect(connection)
-        if not set(Base.metadata.tables).issubset(schema.get_table_names()):
-            raise RuntimeError("Missing application tables.")
-        for name, table in Base.metadata.tables.items():
-            keys = {tuple(key["constrained_columns"]) for key in schema.get_foreign_keys(name)}
-            if any(tuple(key.column_keys) not in keys for key in table.foreign_key_constraints):
-                raise RuntimeError("Missing ownership constraints.")
-            indexes = {index["name"] for index in schema.get_indexes(name)}
-            if any(index.name not in indexes for index in table.indexes):
-                raise RuntimeError("Missing application indexes.")
-        revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        print(f"Database ready at revision {revision}.", flush=True)
-    engine.dispose()
+def migrate_and_check(direct_url: str | None = None):
+    if direct_url is None:
+        settings = get_settings()
+        if not settings.production or settings.serverless:
+            raise RuntimeError("Use a direct production connection for migrations.")
+        direct_url = settings.database_url
+    url = make_url(Settings.production_database_url(direct_url))
+    if "-pooler." in url.host:
+        raise ValueError("Use the direct Neon connection for startup migrations.")
+
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    if not head:
+        raise RuntimeError("No Alembic head found.")
+    engine = create_engine(
+        url, poolclass=NullPool, hide_parameters=True,
+        connect_args={"connect_timeout": 15, "prepare_threshold": None},
+    )
+    try:
+        with engine.begin() as connection:
+            # The same transaction holds the advisory lock through schema verification.
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            verify_schema(connection, head)
+    finally:
+        engine.dispose()
+    print(f"Database ready at revision {head}.", flush=True)
 
 
 def main():

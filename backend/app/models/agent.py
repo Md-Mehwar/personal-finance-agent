@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, JSON, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base
+from app.core.base import Base
 from app.core.security import utc_now
 from app.models.ledger import OwnedRecord
 

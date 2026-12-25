@@ -4,7 +4,7 @@ The branch is `feature/production-deployment`. The stable release is `v3.0.0` at
 
 ## 1. Existing Neon project
 
-Use the fresh Singapore database. In **Connect**, choose the production branch and database, then turn **Connection pooling** off. Copy the direct PostgreSQL URI privately to Render. The service accepts Neon’s standard `postgresql` URI with `sslmode=require` and upgrades it to Psycopg with certificate and hostname verification, the system root store and required channel binding. Keep the password URL-encoded. A hostname containing `-pooler` fails the startup check.
+Use the fresh Singapore database. In **Connect**, choose the production branch and database, then turn **Connection pooling** off. Copy the direct PostgreSQL URI privately to Render. The service accepts Neon’s standard `postgresql` URI with `sslmode=require` and upgrades it to Psycopg with certificate and hostname verification, Certifi’s public CA bundle and required channel binding. Keep the password URL-encoded. A hostname containing `-pooler` fails the startup check.
 
 Use a dedicated login that owns the application schema and can create tables, indexes and constraints there. For this single-service free plan the same role runs migrations and serves requests. Restrict its access to this database. The application uses three pooled connections, one overflow, a five-second pool wait and an eight-second connection timeout. It recycles idle connections and checks them before reuse.
 

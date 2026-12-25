@@ -1,13 +1,10 @@
 from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.base import Base as Base
 from app.core.config import get_settings
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 def enable_sqlite_foreign_keys(connection, _record) -> None:

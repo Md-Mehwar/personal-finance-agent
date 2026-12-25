@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import timedelta
 
+import certifi
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -54,7 +55,7 @@ def test_neon_tls_is_verified():
     url = make_url(settings.database_url)
     assert url.drivername == "postgresql+psycopg"
     assert url.query["sslmode"] == "verify-full"
-    assert url.query["sslrootcert"] == "system"
+    assert url.query["sslrootcert"] == certifi.where()
     assert url.query["channel_binding"] == "require"
     assert "placeholder" not in repr(settings)
 

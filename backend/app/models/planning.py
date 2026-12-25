@@ -4,7 +4,7 @@ from uuid import uuid4
 from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base
+from app.core.base import Base
 from app.core.security import utc_now
 from app.models.ledger import OwnedRecord, RequestIdentity
 
