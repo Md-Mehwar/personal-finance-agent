@@ -22,7 +22,7 @@ def create_app() -> FastAPI:
         redirect_slashes=not settings.production,
         title="Personal Finance Agent API",
         description="Private income and expense tracking, budgeting, savings, recurring schedules, and reports.",
-        version="4.0.0",
+        version="4.1.0",
     )
     application.add_exception_handler(StarletteHTTPException, http_error_handler)
     application.add_exception_handler(RequestValidationError, validation_error_handler)
@@ -68,7 +68,10 @@ def create_app() -> FastAPI:
         try:
             db.execute(text("SELECT 1"))
             if settings.production:
-                db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                revision = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                if revision != "0008":
+                    raise HTTPException(503, detail={"code": "schema_outdated", "message": "Database migration required."})
+                return {"status": "ok", "revision": revision} if settings.serverless else {"status": "ok"}
         except SQLAlchemyError as exc:
             raise HTTPException(status_code=503, detail={"code": "database_unavailable", "message": "Database connection failed."}) from exc
         return {"status": "ok"}

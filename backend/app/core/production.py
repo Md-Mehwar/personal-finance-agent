@@ -1,9 +1,10 @@
 import hmac
 import logging
+import re
 from ipaddress import ip_address
 from uuid import uuid4
 
-from starlette.datastructures import Headers, MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders, QueryParams
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -13,28 +14,52 @@ logger = logging.getLogger("uvicorn.error")
 
 
 class ProductionSecurity:
-    """Only the authenticated Vercel function may supply a visitor address."""
+    """Trust Vercel's edge headers only on Vercel, or the authenticated proxy on Render."""
 
     def __init__(self, app: ASGIApp, settings: Settings):
         self.app = app
         self.settings = settings
+
+    def restore_route(self, scope: Scope) -> bool:
+        # Some ASGI adapters preserve the original URL and others expose the rewrite target.
+        params = QueryParams(scope["query_string"])
+        routes = params.getlist("__pfa_path")
+        if scope["path"] == "/api/finance":
+            if len(routes) != 1 or not re.fullmatch(r"[\w-]+(?:/[\w-]+)*", routes[0], re.ASCII):
+                return False
+            scope["path"] = "/api/" + routes[0]
+            scope["raw_path"] = scope["path"].encode()
+        if routes:
+            scope["query_string"] = str(QueryParams([
+                (name, value) for name, value in params.multi_items() if name != "__pfa_path"
+            ])).encode()
+        return scope["path"].startswith("/api/")
 
     def authorize(self, scope: Scope) -> bool:
         headers = Headers(scope=scope)
         origin = headers.get("origin")
         if origin and origin != self.settings.frontend_origin:
             return False
+        if self.settings.serverless:
+            if not self.restore_route(scope) or headers.get("x-forwarded-proto") != "https":
+                return False
+            if headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+                return False
         if scope["method"] == "GET" and scope["path"] in {"/api/health", "/api/ready"}:
             return True
         if self.settings.health_only:
             return False
         if scope["method"] != "GET" and origin != self.settings.frontend_origin:
             return False
-        expected = self.settings.pfa_proxy_secret.get_secret_value()
-        if not hmac.compare_digest(headers.get("x-pfa-proxy", "").encode(), expected.encode()):
-            return False
+        if self.settings.serverless:
+            visitor = headers.get("x-vercel-forwarded-for", "")
+        else:
+            expected = self.settings.pfa_proxy_secret.get_secret_value()
+            if not hmac.compare_digest(headers.get("x-pfa-proxy", "").encode(), expected.encode()):
+                return False
+            visitor = headers.get("x-pfa-client-ip", "")
         try:
-            client = ip_address(headers.get("x-pfa-client-ip", ""))
+            client = ip_address(visitor)
         except ValueError:
             return False
         scope["client"] = (str(client), 0)

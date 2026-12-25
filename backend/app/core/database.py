@@ -16,12 +16,14 @@ def enable_sqlite_foreign_keys(connection, _record) -> None:
     cursor.close()
 
 
-def _make_engine(url: str):
+def _make_engine(url: str, *, serverless: bool = False):
     kwargs: dict[str, object] = {"pool_pre_ping": True, "hide_parameters": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     if url.startswith("postgresql+psycopg"):
-        kwargs.update(pool_size=3, max_overflow=1, pool_timeout=5, pool_recycle=300,
+        # A warm function may reuse one connection. Neon pools across instances.
+        kwargs.update(pool_size=1 if serverless else 3, max_overflow=1, pool_timeout=5,
+                      pool_recycle=120 if serverless else 300,
                       connect_args={"connect_timeout": 8, "prepare_threshold": None})
     database_engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
@@ -29,7 +31,8 @@ def _make_engine(url: str):
     return database_engine
 
 
-engine = _make_engine(get_settings().database_url)
+settings = get_settings()
+engine = _make_engine(settings.database_url, serverless=settings.serverless)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 

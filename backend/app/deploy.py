@@ -13,8 +13,8 @@ from app.core.config import get_settings
 
 def migrate_and_check():
     settings = get_settings()
-    if not settings.production:
-        raise RuntimeError("APP_ENV=production is required.")
+    if not settings.production or settings.serverless:
+        raise RuntimeError("Use a direct production connection for migrations.")
     if "-pooler." in (make_url(settings.database_url).host or ""):
         raise RuntimeError("Use the direct Neon connection for startup migrations.")
     config = Config("alembic.ini")

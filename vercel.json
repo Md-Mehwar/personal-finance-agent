@@ -1,0 +1,76 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix frontend",
+  "buildCommand": "npm run build --prefix frontend",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/finance.py": {
+      "maxDuration": 90,
+      "includeFiles": "backend/app/**",
+      "excludeFiles": "{frontend/**,docs/**,backend/tests/**,backend/alembic/**}"
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "feature/vercel-serverless": true,
+      "main": false,
+      "develop": false,
+      "feature/agentic-ai": false,
+      "feature/production-deployment": false
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:__pfa_path+",
+      "destination": "/api/finance?__pfa_path=:__pfa_path"
+    },
+    {
+      "source": "/((?!api(?:/|$)|assets/|.*\\.).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000"
+        }
+      ]
+    },
+    {
+      "source": "/api/:route*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ],
+  "regions": [
+    "sin1"
+  ]
+}

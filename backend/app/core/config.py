@@ -11,6 +11,7 @@ from sqlalchemy.exc import ArgumentError
 
 class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
+    pfa_deployment: Literal["render", "vercel"] = "render"
     frontend_origin: str = ""
     backend_url: str = ""
     health_only: bool = False
@@ -56,6 +57,10 @@ class Settings(BaseSettings):
         return self.app_env == "production"
 
     @property
+    def serverless(self) -> bool:
+        return self.pfa_deployment == "vercel"
+
+    @property
     def ai_configured(self) -> bool:
         if self.ai_provider == "gemini":
             return bool(self.gemini_api_key and self.gemini_api_key.get_secret_value().strip() and self.gemini_model.strip())
@@ -97,6 +102,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self) -> Self:
+        if self.serverless:
+            if not self.production or not self.frontend_origin:
+                raise ValueError("Vercel requires production mode and an exact frontend origin.")
+            if self.backend_url and self.backend_url != self.frontend_origin:
+                raise ValueError("The Vercel frontend and API must share one origin.")
+            self.backend_url = self.frontend_origin
         if not self.production:
             return self
         if not self.cookie_secure or not self.backend_url:
@@ -109,7 +120,7 @@ class Settings(BaseSettings):
                 setattr(self, field, "__Host-" + name)
         if self.session_cookie_name == self.csrf_cookie_name:
             raise ValueError("Session and CSRF cookies must have distinct names.")
-        if not self.health_only:
+        if not self.health_only and not self.serverless:
             if not self.frontend_origin or self.frontend_origin == self.backend_url:
                 raise ValueError("Set the exact public FRONTEND_ORIGIN.")
             secret = self.pfa_proxy_secret.get_secret_value() if self.pfa_proxy_secret else ""
@@ -118,11 +129,16 @@ class Settings(BaseSettings):
         if self.agent_timeout_seconds > 50 or self.csv_max_bytes > 4_000_000:
             raise ValueError("The production proxy requires AGENT_TIMEOUT_SECONDS <= 50 and CSV_MAX_BYTES <= 4000000.")
         if self.ai_enabled:
-            if self.ai_provider != "gemini" or not self.ai_configured:
+            if self.serverless and self.ai_provider == "mock":
+                if self.gemini_api_key or self.openai_api_key:
+                    raise ValueError("Remove external provider keys from the simulated demo.")
+            elif self.ai_provider != "gemini" or not self.ai_configured:
                 raise ValueError("Enabled production AI requires Gemini and GEMINI_API_KEY.")
-            if self.gemini_model != "gemini-3.5-flash-lite":
+            if self.ai_provider == "gemini" and self.gemini_model != "gemini-3.5-flash-lite":
                 raise ValueError("Only the reviewed Gemini model is enabled for this deployment.")
         self.database_url = self.production_database_url(self.database_url)
+        if self.serverless and "-pooler." not in make_url(self.database_url).host:
+            raise ValueError("Vercel requires the pooled Neon URL. Use a direct URL only for migrations.")
         return self
 
     @staticmethod
